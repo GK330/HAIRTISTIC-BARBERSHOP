@@ -33,18 +33,16 @@ let salesLoaded = false;
 // ==========================================
 
 const currentPage = window.location.pathname;
-const isAdminPage = currentPage.includes('Dashboard.html') || 
-                    currentPage.includes('caisse.html') || 
-                    currentPage.includes('stocks.html') || 
-                    currentPage.includes('stats.html') || 
-                    currentPage.includes('clients.html') ||
-                    currentPage.includes('depense.html');
+const isLoginPage = /\/admin\/login/i.test(currentPage);
+const isAdminPage = /\/admin\//i.test(currentPage) && !isLoginPage;
 
 onAuthStateChanged(auth, (user) => {
     if (isAdminPage && !user) {
         window.location.href = "login.html";
-    } else if (user && currentPage.includes('login.html')) {
+    } else if (user && isLoginPage) {
         window.location.href = "Dashboard.html";
+    } else if (user && isAdminPage) {
+        startAdminListeners();
     }
 });
 
@@ -302,6 +300,10 @@ window.handleDashboardSale = async (e) => {
 // ==========================================
 // 6. RENDU DES TABLES ADMIN (Dashboard & Caisse)
 // ==========================================
+const stockBadge = (qty) => qty <= 0 ? '<span class="badge badge-out">Rupture</span>'
+    : qty < 5 ? '<span class="badge badge-low">Stock faible</span>'
+    : '<span class="badge badge-ok">En stock</span>';
+
 function renderTables() {
     const homeTable = document.getElementById('home-sales-table');
     if (homeTable) {
@@ -369,6 +371,7 @@ function renderTables() {
                 <td>${p.name}</td>
                 <td>${p.price.toLocaleString()} F</td>
                 <td>${p.quantity}</td>
+                <td>${stockBadge(p.quantity)}</td>
                 <td>
                     <button onclick="openEditProduct('${p.id}')" class="icon-btn edit" title="Modifier le produit">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
@@ -446,6 +449,7 @@ window.openEditSale = (id) => {
     if(s) {
         const idEl = document.getElementById('edit-sale-id');
         if(idEl) idEl.value = s.id;
+        window.toggleModal('modal-coupe'); // met la date du jour : à ouvrir avant de remettre la vraie date
         const known = clientOfSale(s);
         document.getElementById('client-name').value = known ? clientLabel(known) : (s.client === "Client Passant" ? "" : s.client);
         document.getElementById('service-select').value = s.service;
@@ -459,7 +463,6 @@ window.openEditSale = (id) => {
         document.getElementById('time-input').value = s.time;
         
         if(document.querySelector('#modal-coupe h3')) document.querySelector('#modal-coupe h3').innerText = "Modifier la prestation";
-        window.toggleModal('modal-coupe');
     }
 };
 
@@ -622,10 +625,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- ECOUTES BASE DE DONNÉES (REALTIME) ---
+    onSnapshot(collection(db, "stock"), (snap) => {
+        stockData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderTables(); 
+        if (typeof renderClientProducts === "function") renderClientProducts(); 
+        
+        const lowEl = document.getElementById('low-stock-count');
+        if (lowEl) lowEl.innerText = stockData.filter(p => p.quantity < 5).length;
+        window.updateGlobalStats();
+    });
+});
+
+// Données privées : chargées uniquement dans l'admin, une fois connecté
+let adminListenersStarted = false;
+function startAdminListeners() {
+    if (adminListenersStarted) return;
+    adminListenersStarted = true;
+
     onSnapshot(query(collection(db, "sales"), orderBy("timestamp", "desc")), (snap) => {
         salesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         salesLoaded = true;
-        renderTables();
+        if (window.filteredSales) window.filterSales();
+        else renderTables();
         window.updateGlobalStats();
         
         const today = new Date().toLocaleDateString('fr-FR');
@@ -636,16 +657,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cliEl) cliEl.innerText = todaySales.length;
 
         if (typeof updateCharts === "function") updateCharts();
-    });
-
-    onSnapshot(collection(db, "stock"), (snap) => {
-        stockData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTables(); 
-        if (typeof renderClientProducts === "function") renderClientProducts(); 
-        
-        const lowEl = document.getElementById('low-stock-count');
-        if (lowEl) lowEl.innerText = stockData.filter(p => p.quantity < 5).length;
-        window.updateGlobalStats();
     });
 
     onSnapshot(query(collection(db, "clients"), orderBy("timestamp", "desc")), (snap) => {
@@ -670,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof window.renderExpensesTable === "function") window.renderExpensesTable();
         window.updateGlobalStats();
     });
-});
+}
 
 // ==========================================
 // 8. FONCTIONS CÔTÉ CLIENT (BOUTIQUE / PANIER)
@@ -1023,6 +1034,7 @@ window.openEditExpense = (id) => {
     if(e) {
         const idEl = document.getElementById('edit-exp-id');
         if(idEl) idEl.value = e.id;
+        window.toggleModal('modal-depense'); // met la date du jour : à ouvrir avant de remettre la vraie date
         document.getElementById('exp-desc').value = e.description;
         document.getElementById('exp-category').value = e.category;
         document.getElementById('exp-amount').value = e.amount;
@@ -1033,7 +1045,6 @@ window.openEditExpense = (id) => {
         }
         document.getElementById('exp-time').value = e.time;
         if(document.querySelector('#modal-depense h3')) document.querySelector('#modal-depense h3').innerText = "Modifier la dépense";
-        window.toggleModal('modal-depense');
     }
 };
 

@@ -1,4 +1,5 @@
 :root {
+    --gold: #c5a059;
     --bg: #f8fafb;
     --sidebar-bg: #151517; 
     --card-dark: #1e1e22;  
@@ -333,3 +334,16 @@ td { padding: 22px 20px; border-bottom: 1px solid #f8f8f8; font-weight: 600; fon
     font-size: 0.8rem; font-weight: 800; white-space: nowrap;
 }
 .client-code:empty { display: none; }
+
+/* Statut du stock */
+.badge-ok { background: #dcfce7; color: #166534; }
+.badge-low { background: #ffedd5; color: #9a3412; }
+.badge-out { background: #fee2e2; color: #b91c1c; }
+
+/* Déconnexion */
+.logout-btn {
+    margin-top: 15px; padding: 12px; border-radius: 10px; cursor: pointer;
+    background: transparent; color: #a1a1aa; border: 1px solid #3f3f46;
+    font-weight: 600; font-size: 0.85rem; transition: 0.3s;
+}
+.logout-btn:hover { color: var(--white); border-color: var(--white); }

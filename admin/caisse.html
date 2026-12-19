@@ -19,6 +19,7 @@
                 <a href="clients.html" class="menu-item">Répertoire Clients</a>
                 <a href="stats.html" class="menu-item">Statistiques & Finances</a>
             </nav>
+            <button class="logout-btn" onclick="logoutAdmin()">Se déconnecter</button>
         </aside>
 
         <main class="content">
@@ -60,6 +61,70 @@
                 </table>
             </section>
         </main>
+    </div>
+
+    <div id="modal-coupe" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Enregistrer une prestation</h3>
+                <span class="close" onclick="toggleModal('modal-coupe')">&times;</span>
+            </div>
+            <form id="sale-form">
+                <input type="hidden" id="edit-sale-id">
+                <div class="form-group">
+                    <label>Client (nom ou code)</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="client-name" list="clients-datalist" placeholder="Ex: HB-0012 ou Jean Dupont" autocomplete="off" style="flex: 1;">
+                        <button type="button" class="btn btn-secondary" onclick="quickAddClient()" style="padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 1.2rem;" title="Ajouter ce client au répertoire">+</button>
+                    </div>
+                    <datalist id="clients-datalist">
+                        </datalist>
+                </div>
+                <div class="form-group">
+                    <label>Type de service</label>
+                    <select id="service-select" required>
+                        <option value=" Enfants"> Enfants</option>
+                        <option value="Barbe">Barbe</option>
+                        <option value="Contours">Contours</option>
+                        <option value="Complet">Pack Complet</option>
+                        <option value="Burst fade">Burst fade</option>
+                        <option value="Regular fade">Regular fade</option>
+                        <option value="High taper">High taper</option>
+                        <option value="Low taper">Low taper</option>
+                        <option value="Maze">Maze</option>
+                        <option value="Unregular cut">Unregular cut</option>
+                        <option value="Coupe femme">Coupe femme</option>
+                        <option value="Formations">Formations</option>
+
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Prix (FCFA)</label>
+                    <input type="number" id="price-input" required placeholder="5000">
+                </div>
+                <div class="form-group">
+                    <label>Paiement</label>
+                    <select id="payment-method">
+                        <option value="Espèces">Espèces</option>
+                        <option value="T-Money">T-Money</option>
+                        <option value="Moov Money">Moov Money</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                        <label>Date</label>
+                        <input type="date" id="date-input" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                    </div>
+                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                        <label>Heure</label>
+                        <input type="time" id="time-input" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-full">Confirmer</button>
+            </form>
+        </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
