@@ -189,6 +189,11 @@ const parseClientCode = (text) => {
     return m ? parseInt(m[1], 10) : 0;
 };
 
+// « unknown », « unkown », « inconnu »… ne sont pas de vrais clients : ce sont des clients de passage
+const UNKNOWN_NAME = /^(client\s+)?(unknown?|unkn?own?|uknown|unknwon|inconnue?|passant|de passage)$/i;
+const isUnknownName = (name) => UNKNOWN_NAME.test((name || '').trim());
+const sameName = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+
 const clientLabel = (c) => c.code ? `${c.code} · ${c.nom}` : c.nom;
 const codeBadge = (code) => code ? `<span class="client-code">${esc(code)}</span>` : '';
 
@@ -202,6 +207,8 @@ const nextClientNumber = () => {
 
 // Le code sert d'identifiant du document : deux appareils ne peuvent pas créer le même
 async function createClient(data) {
+    data = { ...data, nom: data.nom.trim() };
+    if (isUnknownName(data.nom)) throw new Error("Un client inconnu ne prend pas de code. Laissez le nom vide : la coupe sera notée « Client de passage ».");
     if (!clientsLoaded || !salesLoaded) throw new Error("Le répertoire est encore en cours de chargement, réessayez dans un instant.");
     for (let n = nextClientNumber(); ; n++) {
         const code = formatClientCode(n);
@@ -223,7 +230,7 @@ function resolveClient(text) {
         const client = clientsData.find(c => parseClientCode(c.code) === num);
         return client ? { client } : { error: `Aucun client avec le code ${formatClientCode(num)}.` };
     }
-    const matches = clientsData.filter(c => c.nom.trim().toLowerCase() === value.toLowerCase());
+    const matches = clientsData.filter(c => sameName(c.nom, value));
     if (matches.length > 1) {
         return { error: `Plusieurs clients s'appellent "${value}". Choisissez le bon avec son code : ${matches.map(c => c.code || 'sans code').join(', ')}.` };
     }
@@ -233,7 +240,7 @@ function resolveClient(text) {
 // Client d'une vente : par son code, sinon par son nom s'il n'y a pas d'homonyme
 function clientOfSale(s) {
     if (s.clientCode) return clientsData.find(c => c.code === s.clientCode) || null;
-    const matches = clientsData.filter(c => c.nom.trim().toLowerCase() === s.client.trim().toLowerCase());
+    const matches = clientsData.filter(c => sameName(c.nom, s.client));
     return matches.length === 1 ? matches[0] : null;
 }
 const saleCode = (s) => s.clientCode || clientOfSale(s)?.code || '';
@@ -253,6 +260,31 @@ window.assignMissingCodes = () => {
             notify("Tous les clients ont maintenant un code");
         } catch (err) { notify(errorText(err), 'error'); }
     }, "Attribuer");
+};
+
+const unknownClients = () => clientsData.filter(c => isUnknownName(c.nom));
+
+// Retire les fiches « unknown » et note leurs coupes en client de passage (montants et dates inchangés)
+window.cleanUnknownClients = () => {
+    const clients = unknownClients();
+    if (clients.length === 0 || !salesLoaded) return;
+    const codes = clients.map(c => c.code).filter(Boolean);
+    const sales = salesData.filter(s => s.client !== "Client Passant" && (codes.includes(s.clientCode) || isUnknownName(s.client)));
+    window.showConfirmModal(`Retirer ${clients.length} fiche(s) sans vrai nom (${codes.join(', ')}) ? Leurs ${sales.length} coupes restent dans la caisse, notées « Client de passage ».`, async () => {
+        try {
+            // Les coupes d'abord, les fiches en dernier : en cas de coupure, le bouton reste là pour recommencer
+            const steps = [
+                ...sales.map(s => (batch) => batch.update(doc(db, "sales", s.id), { client: "Client Passant", clientCode: null })),
+                ...clients.map(c => (batch) => batch.delete(doc(db, "clients", c.id)))
+            ];
+            for (let i = 0; i < steps.length; i += 400) {
+                const batch = writeBatch(db);
+                steps.slice(i, i + 400).forEach(step => step(batch));
+                await batch.commit();
+            }
+            notify("Clients inconnus retirés du répertoire");
+        } catch (err) { notify(errorText(err), 'error'); }
+    }, "Retirer");
 };
 
 // ==========================================
@@ -276,7 +308,8 @@ window.updateGlobalStats = () => {
 // ==========================================
 async function saveSale(form) {
     const saleId = byId('edit-sale-id').value;
-    const typedClient = byId('client-name').value.trim();
+    const typedName = byId('client-name').value.trim();
+    const typedClient = isUnknownName(typedName) ? '' : typedName;
     const found = typedClient ? resolveClient(typedClient) : { client: null };
     if (found.error) throw new Error(found.error);
 
@@ -376,8 +409,8 @@ const rowActions = (editFn, deleteFn, id, label) => `
 
 function saleCells(s) {
     const code = saleCode(s);
-    const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
-    const addBtn = (clientsLoaded && !isKnown && s.client !== "Client Passant")
+    const isKnown = s.clientCode || clientsData.some(c => sameName(c.nom, s.client));
+    const addBtn = (clientsLoaded && !isKnown && !isUnknownName(s.client))
         ? `<button type="button" class="icon-btn" onclick="quickAddClientFromSale('${s.id}')" aria-label="Ajouter ${esc(s.client)} au répertoire" title="Ajouter au répertoire">${icon('user-plus')}</button>`
         : '';
     return {
@@ -901,6 +934,13 @@ function renderClientsTable() {
         assignBtn.innerText = `Attribuer les codes (${missingCount})`;
     }
 
+    const unknownCount = unknownClients().length;
+    const cleanBtn = byId('btn-clean-unknown');
+    if (cleanBtn) {
+        cleanBtn.style.display = unknownCount ? '' : 'none';
+        cleanBtn.innerText = `Retirer les inconnus (${unknownCount})`;
+    }
+
     renderList('clients-table', window.filteredClientsData || clientsData, c => {
         const phone = isFilled(c.numero)
             ? `<td><a href="tel:${esc(String(c.numero).replace(/[^\d+]/g, ''))}">${esc(c.numero)}</a></td>`
@@ -987,7 +1027,7 @@ window.openEditExpense = (id) => {
 
 // Crée une fiche avec seulement le nom, à compléter plus tard
 async function addClientByName(nom) {
-    if (clientsData.some(c => c.nom.toLowerCase() === nom.toLowerCase())) throw new Error("Ce client est déjà dans le répertoire.");
+    if (clientsData.some(c => sameName(c.nom, nom))) throw new Error("Ce client est déjà dans le répertoire.");
     return createClient({ nom, sexe: "Non précisé", numero: "À compléter", quartier: "À compléter" });
 }
 
