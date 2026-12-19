@@ -3,222 +3,174 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hairtistic Barber | Boutique & Salon de Prestige</title>
-    
-    <link rel="stylesheet" href="/style.css">
-    
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root { 
-            --gold: #c5a059; 
-            --bg-slate: #2d3436; 
-        }
-
-        * { box-sizing: border-box; }
-
-        body { 
-            background-color: var(--bg-slate);
-            background-image: linear-gradient(135deg, #2d3436 0%, #1a1a1a 100%);
-            background-attachment: fixed;
-            color: #f4f4f5; 
-            margin: 0; 
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            overflow-x: hidden;
-        }
-
-        .header-luxe {
-            padding: 15px 20px;
-            text-align: center;
-            background: rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(15px);
-            position: sticky; top: 0; z-index: 1000;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-        .logo-text { font-size: 1.4rem; letter-spacing: 5px; font-weight: 900; margin: 0; color: white; cursor: pointer; }
-        .secret-trigger { width: 10px; height: 10px; background: var(--gold); border-radius: 50%; display: inline-block; cursor: pointer; margin: 0 8px; }
-
-        .hero-prestige {
-            height: 60vh;
-            /* Chemin de l'image de fond corrigé */
-            background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.7)), url('/image/background.jpeg');
-            background-size: cover; background-position: top;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; padding: 0 20px;
-        }
-
-        .section-title { text-align: center; font-size: 2.2rem; font-weight: 800; margin: 70px 0 40px; }
-        .section-title span { color: var(--gold); display: block; font-size: 0.85rem; letter-spacing: 4px; text-transform: uppercase; margin-top: 10px; }
-
-        .container-boutique { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
-        #product-list-client { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
-
-        .product-card-luxe {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 20px;
-            padding: 15px;
-            transition: 0.3s;
-            text-align: center;
-        }
-        .product-card-luxe:hover { border-color: var(--gold); background: rgba(255, 255, 255, 0.08); }
-
-        .salon-grid { max-width: 1100px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
-        .salon-img { width: 100%; height: 280px; border-radius: 20px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); }
-
-        .gallery-scroll { display: flex; gap: 15px; overflow-x: auto; padding: 20px; scrollbar-width: none; }
-        .gallery-item { min-width: 280px; height: 380px; border-radius: 20px; object-fit: cover; }
-
-        .map-box { height: 400px; border-radius: 30px; overflow: hidden; border: 2px solid rgba(255,255,255,0.05); }
-
-        .main-footer { background: rgba(0, 0, 0, 0.4); padding: 60px 20px 30px; border-top: 1px solid rgba(255,255,255,0.05); }
-        .footer-grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 40px; }
-
-        .social-links { display: flex; gap: 15px; margin-top: 15px; }
-        .social-links a { 
-            color: white; font-size: 1.3rem; transition: 0.3s; 
-            width: 40px; height: 40px; background: rgba(255,255,255,0.05); 
-            display: flex; align-items: center; justify-content: center; border-radius: 50%;
-            text-decoration: none;
-        }
-        .social-links a:hover { color: var(--gold); background: rgba(255,255,255,0.1); transform: translateY(-3px); }
-
-        .cart-status { position: fixed; bottom: 25px; right: 25px; background: var(--gold); color: black; padding: 15px 25px; border-radius: 50px; font-weight: 800; cursor: pointer; z-index: 2000; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-
-        .modal { display:none; position:fixed; z-index:3000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); backdrop-filter:blur(8px); overflow-y:auto; }
-        .modal-content { max-width:500px; margin:50px auto; background:#1a1a1c; border-radius:25px; border:1px solid rgba(255,255,255,0.1); overflow:hidden; position:relative; }
-
-        @media (max-width: 768px) {
-            .salon-grid { grid-template-columns: 1fr; }
-            .footer-grid { grid-template-columns: 1fr; text-align: center; }
-            .social-links { justify-content: center; }
-            #product-list-client { grid-template-columns: repeat(2, 1fr); }
-        }
-    </style>
+    <title>Hairtistic Barbershop | Barbier à Adidogomé, Lomé</title>
+    <meta name="description" content="Hairtistic Barbershop, salon de coiffure et boutique de produits de soin à Adidogomé, Lomé. Ouvert du lundi au samedi, de 9h à 21h.">
+    <meta name="theme-color" content="#151517">
+    <link rel="icon" type="image/svg+xml" href="image/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="site.css">
 </head>
 <body>
 
-    <div class="cart-status" onclick="toggleModal('modal-panier')">
-        🛒 Panier (<span id="cart-count">0</span>)
-    </div>
-
-    <header class="header-luxe">
-        <h1 class="logo-text">HAIRTISTIC<span class="secret-trigger" onclick="handleSecretClick()"></span>BARBERSHOP</h1>
+    <header class="site-header">
+        <div class="wrap">
+            <div class="brand">
+                <svg class="logo-mark" viewBox="0 0 3761 2041" aria-hidden="true"><use href="image/icons.svg#logo-mark"></use></svg>
+                <div class="wordmark">Hairtistic<span class="secret-trigger" onclick="handleSecretClick()"></span><b>Barbershop</b></div>
+            </div>
+            <nav class="site-nav" aria-label="Sections">
+                <a href="#realisations">Réalisations</a>
+                <a href="#salon">Le salon</a>
+                <a href="#boutique">La boutique</a>
+                <a href="#nous-trouver">Nous trouver</a>
+            </nav>
+            <button type="button" class="cart-button" onclick="toggleModal('modal-panier')">
+                <svg class="icon" aria-hidden="true"><use href="image/icons.svg#shopping-bag"></use></svg>
+                <span class="cart-label">Panier</span>
+                <span class="cart-count" id="cart-count" data-empty>0</span>
+            </button>
+        </div>
     </header>
 
-    <section class="hero-prestige">
-        <h2 style="font-size: 3.5rem; margin: 0; font-weight: 800;">L'Excellence à Lomé</h2>
-        <p style="color: var(--gold); letter-spacing: 5px; font-weight: 600; text-transform: uppercase;">Boutique & Barber Shop de Prestige</p>
-    </section>
-
-    <div class="container-boutique">
-        <h2 class="section-title">La Boutique<span>Produits de soin</span></h2>
-        <div id="product-list-client"></div>
-    </div>
-
-    <h2 class="section-title">Le Salon<span>Votre Sanctuaire</span></h2>
-    <section class="salon-grid">
-        <img src="/image/Salon1.jfif" class="salon-img">
-        <img src="/image/Salon2.jfif" class="salon-img">
-        <img src="/image/Salon3.jfif" class="salon-img">
-        <img src="/image/Salon4.jfif" class="salon-img">
-    </section>
-
-    <h2 class="section-title">Réalisations<span>Précision & Style</span></h2>
-    <div class="gallery-scroll">
-        <img src="/image/Realisation1.jfif" class="gallery-item">
-        <img src="/image/Realisations0.jfif" class="gallery-item">
-        <img src="/image/Realisations2.jfif" class="gallery-item">
-        <img src="/image/Realisations3.jfif" class="gallery-item">
-        <img src="/image/Realisations4.jfif" class="gallery-item">
-        <img src="/image/R5.jfif" class="gallery-item">
-        <img src="/image/R6.jfif" class="gallery-item">
-        <img src="/image/R7.jfif" class="gallery-item">
-    </div>
-
-    <h2 class="section-title">Nous trouver<span>Adidogomé, Lomé</span></h2>
-    <div style="max-width:1100px; margin: 0 auto 80px; padding:0 20px;">
-        <div class="map-box">
-            <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3966.521257329412!2d1.1408412758832128!3d6.202874493784964!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1021592a1da5cab5%3A0xd1c1ef5a46d35db1!2sHairtistic%20Barbershop!5e0!3m2!1sfr!2stg!4v1700000000000!5m2!1sfr!2stg" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
-        </div>
-    </div>
-
-    <footer class="main-footer">
-        <div class="footer-grid">
-            <div>
-                <h3>HAIRTISTIC</h3>
-                <p style="color: #a1a1aa; font-size: 0.9rem;">Le temple de l'élégance masculine à Lomé. Coiffure et soins de haute précision.</p>
-            </div>
-            <div>
-                <h4>Horaires</h4>
-                <p style="color: #a1a1aa; font-size: 0.9rem;">Lun - Sam: 09h - 21h<br>Dimanche: Fermé</p>
-            </div>
-            <div>
-                <h4>Contact & Suivez-nous</h4>
-                <p style="color: #a1a1aa; font-size: 0.9rem; margin-bottom: 10px;">
-                    <i class="fas fa-phone-alt" style="color: var(--gold); margin-right: 8px;"></i> +228 93 70 19 43
-                </p>
-                
-                <div class="social-links">
-                    <a href="https://www.instagram.com/hairtistic_barbershop?igsh=a3FkNml6NHpzZHcx" target="_blank">
-                         <i class="fab fa-instagram"></i>
-                    </a>
-    
-                     <a href="https://www.tiktok.com/@hairtistic_barbershop?_r=1&_t=ZS-93ZzzOItowM" target="_blank">
-                        <i class="fab fa-tiktok"></i>
-                    </a>
-
-    
-                    <a href="https://snapchat.com/t/cTr2NTvu" target="_blank">
-                         <i class="fab fa-snapchat"></i>
-                    </a>
-    
-                    <a href="https://wa.me/22893701943" target="_blank">
-                        <i class="fab fa-whatsapp"></i>
-                     </a>
+    <main>
+        <section class="hero">
+            <div class="wrap">
+                <div>
+                    <h1>L'excellence à Lomé</h1>
+                    <p>Coupes, contours, barbe et produits de soin au salon d'Adidogomé. Du lundi au samedi, de 9h à 21h.</p>
+                    <div class="hero-actions">
+                        <a class="btn btn-primary" href="https://wa.me/22893701943" target="_blank" rel="noopener">
+                            <svg class="icon" aria-hidden="true"><use href="image/icons.svg#whatsapp"></use></svg>
+                            Écrire au salon
+                        </a>
+                        <a class="btn btn-outline" href="#boutique">Voir la boutique</a>
+                    </div>
+                </div>
+                <div class="mirror">
+                    <img src="image/background.jpeg" width="1080" height="720" alt="L'équipe Hairtistic devant les miroirs du salon">
                 </div>
             </div>
+        </section>
+
+        <div class="gallery">
+        <section class="section" id="realisations">
+            <div class="wrap">
+                <div class="section-head"><h2>Réalisations</h2></div>
+                <div class="work-grid">
+                    <img class="is-large" src="image/Realisation1.jfif" width="854" height="1280" loading="lazy" alt="Un barbier du salon coiffe un client installé dans le fauteuil">
+                    <img src="image/Realisations0.jfif" width="960" height="1280" loading="lazy" alt="Coupe courte décolorée, vue de profil">
+                    <div class="is-tall-cell"><img src="image/R6.jfif" width="720" height="1280" loading="lazy" alt="Locks relevées avec contours nets"></div>
+                    <img src="image/Realisations2.jfif" width="960" height="1280" loading="lazy" alt="Dégradé bas vu de dos">
+                    <img src="image/R5.jfif" width="720" height="1280" loading="lazy" alt="Tresses avec contours dessinés">
+                    <img src="image/R7.jfif" width="960" height="1280" loading="lazy" alt="Cliente souriante devant un miroir du salon">
+                    <img src="image/Realisations3.jfif" width="720" height="1280" loading="lazy" alt="Coupe courte colorée en rouge">
+                    <img src="image/Realisations4.jfif" width="960" height="1280" loading="lazy" alt="Séance photo de profil au salon">
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="salon">
+            <div class="wrap">
+                <div class="section-head"><h2>Le salon</h2></div>
+                <div class="salon-grid">
+                    <img src="image/Salon1.jfif" width="720" height="1080" loading="lazy" alt="Étagère de produits entre deux miroirs éclairés">
+                    <img src="image/Salon2.jfif" width="720" height="1080" loading="lazy" alt="Fauteuil de coiffure devant un miroir éclairé">
+                    <img src="image/Salon3.jfif" width="720" height="1080" loading="lazy" alt="Tondeuses et accessoires rangés sur une étagère">
+                    <img src="image/Salon4.jfif" width="720" height="1080" loading="lazy" alt="Tondeuse gravée en gros plan">
+                </div>
+            </div>
+        </section>
+
+        </div>
+
+        <div class="night">
+            <section id="boutique" class="wrap">
+                <div class="shop-head">
+                    <h2>La boutique</h2>
+                    <p>Choisissez vos produits, puis envoyez votre commande au salon par WhatsApp.</p>
+                </div>
+                <div class="product-grid" id="product-list-client"><p class="product-empty">Chargement des produits…</p></div>
+            </section>
+
+            <section id="nous-trouver" class="wrap">
+                <div class="visit">
+                    <div class="map-box"><iframe title="Carte : Hairtistic Barbershop à Adidogomé" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3966.521257329412!2d1.1408412758832128!3d6.202874493784964!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1021592a1da5cab5%3A0xd1c1ef5a46d35db1!2sHairtistic%20Barbershop!5e0!3m2!1sfr!2stg!4v1700000000000!5m2!1sfr!2stg" allowfullscreen loading="lazy"></iframe></div>
+                    <div class="visit-card">
+                        <h2>Nous trouver</h2>
+                        <p class="visit-address">Hairtistic Barbershop<br>Adidogomé, Lomé</p>
+                        <dl class="hours">
+                            <div><dt>Lundi au samedi</dt><dd>9h à 21h</dd></div>
+                            <div class="is-closed"><dt>Dimanche</dt><dd>Fermé</dd></div>
+                        </dl>
+                        <a class="visit-phone" href="tel:+22893701943">+228 93 70 19 43</a>
+                        <a class="btn btn-primary btn-full" href="https://wa.me/22893701943" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#whatsapp"></use></svg>Écrire au salon</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div class="footer-row">
+                <div class="social">
+                    <a href="https://www.instagram.com/hairtistic_barbershop?igsh=a3FkNml6NHpzZHcx" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#instagram"></use></svg>Instagram</a>
+                    <a href="https://www.tiktok.com/@hairtistic_barbershop?_r=1&amp;_t=ZS-93ZzzOItowM" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#tiktok"></use></svg>TikTok</a>
+                    <a href="https://snapchat.com/t/cTr2NTvu" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#snapchat"></use></svg>Snapchat</a>
+                    <a href="https://wa.me/22893701943" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#whatsapp"></use></svg>WhatsApp</a>
+                </div>
+                <nav class="footer-nav" aria-label="Pied de page">
+                    <a href="#realisations">Réalisations</a>
+                    <a href="#salon">Le salon</a>
+                    <a href="#boutique">La boutique</a>
+                    <a href="#nous-trouver">Nous trouver</a>
+                </nav>
+            </div>
+            <svg class="footer-logo" viewBox="0 0 4026 2519" role="img" aria-label="Hairtistic Barbershop"><use href="image/icons.svg#logo"></use></svg>
         </div>
     </footer>
 
-    <div id="modal-produit-detail" class="modal">
-        <div class="modal-content">
-            <span onclick="toggleModal('modal-produit-detail')" style="position:absolute; top:15px; right:20px; color:white; font-size:30px; cursor:pointer; z-index:10;">×</span>
+    <div id="modal-produit-detail" class="modal" role="dialog" aria-modal="true" aria-label="Détail du produit">
+        <div class="modal-content product-sheet" tabindex="-1">
+            <button type="button" class="icon-btn close" onclick="toggleModal('modal-produit-detail')" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#x"></use></svg></button>
             <div id="detail-content"></div>
         </div>
     </div>
 
-    <div id="modal-panier" class="modal">
-        <div class="modal-content" style="padding:30px; color:white;">
-            <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
-                <h2 style="margin:0; color:var(--gold);">Mon Panier</h2>
-                <span onclick="toggleModal('modal-panier')" style="font-size:30px; cursor:pointer;">×</span>
+    <div id="modal-panier" class="modal" role="dialog" aria-modal="true" aria-labelledby="titre-panier">
+        <div class="modal-content drawer" tabindex="-1">
+            <div class="modal-header">
+                <h2 id="titre-panier">Votre panier</h2>
+                <button type="button" class="icon-btn" onclick="toggleModal('modal-panier')" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="image/icons.svg#x"></use></svg></button>
             </div>
-            
-            <div id="cart-items-list" style="max-height: 200px; overflow-y: auto; margin-bottom: 20px;"></div>
-            
-            <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 15px; margin-top: 15px;">
-                <h3 style="margin-top: 0; margin-bottom: 15px; font-size: 1.1rem; color: #a1a1aa;">Vos informations</h3>
-                
-                <input type="text" id="client-nom" placeholder="Nom complet" 
-                    style="width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: #000; color: white; outline: none;">
-                
-                <input type="tel" id="client-tel" placeholder="Numéro de téléphone (ex: 90 00 00 00)" 
-                    style="width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: #000; color: white; outline: none;">
-                
-                <input type="text" id="client-loc" placeholder="Localisation (Quartier)" 
-                    style="width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: #000; color: white; outline: none;">
-            </div>
-
-            <div style="margin-top:20px; border-top:1px solid rgba(255,255,255,0.1); padding-top:20px;">
-                <h3 style="display:flex; justify-content:space-between; font-size: 1.3rem;">Total: <span id="cart-total-price">0</span> F</h3>
-                <button onclick="finaliserCommande()" style="width:100%; background:var(--gold); color:black; border:none; padding:15px; border-radius:15px; font-weight:800; cursor:pointer; margin-top:10px; transition: 0.3s;">
-                    COMMANDER SUR WHATSAPP
+            <div id="cart-items-list"></div>
+            <form id="order-form">
+                <div class="cart-total"><span>Total</span><span id="cart-total-price">0 F</span></div>
+                <h3>Vos informations</h3>
+                <div class="field">
+                    <label for="client-nom">Nom complet</label>
+                    <input type="text" id="client-nom" autocomplete="name" required>
+                </div>
+                <div class="field">
+                    <label for="client-tel">Téléphone</label>
+                    <input type="tel" id="client-tel" autocomplete="tel" placeholder="90 00 00 00" required>
+                </div>
+                <div class="field">
+                    <label for="client-loc">Quartier</label>
+                    <input type="text" id="client-loc" placeholder="Adidogomé" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">
+                    <svg class="icon" aria-hidden="true"><use href="image/icons.svg#whatsapp"></use></svg>
+                    Commander sur WhatsApp
                 </button>
-            </div>
+                <p class="note">WhatsApp s'ouvre avec votre commande déjà écrite. Il vous reste à l'envoyer.</p>
+            </form>
         </div>
     </div>
 
-    <script type="module" src="/script.js"></script>
+    <script type="module" src="script.js"></script>
 </body>
 </html>

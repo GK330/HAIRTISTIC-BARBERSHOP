@@ -27,6 +27,7 @@ let clientsData = [];
 let expensesData = []; 
 let clientsLoaded = false;
 let salesLoaded = false;
+let stockLoaded = false;
 
 // ==========================================
 // 2. SÉCURITÉ & AUTHENTIFICATION
@@ -53,92 +54,126 @@ window.logoutAdmin = () => {
 };
 
 // ==========================================
-// 3. FONCTIONS UI & GLOBALES
+// 3. INTERFACE (icônes, fenêtres, messages)
 // ==========================================
+const ICONS = new URL('image/icons.svg', import.meta.url).href;
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="${ICONS}#${name}"></use></svg>`;
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => `${(n || 0).toLocaleString('fr-FR')}\u00a0F`;
+const byId = (id) => document.getElementById(id);
+const setText = (id, text) => { const el = byId(id); if (el) el.innerText = text; };
+const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
+
+let lastFocused = null;
+
 window.toggleModal = (id) => {
-    const m = document.getElementById(id);
-    if (m) {
-        m.style.display = (m.style.display === "block") ? "none" : "block";
-
-        if ((id === 'modal-coupe' || id === 'modal-depense') && m.style.display === "block") {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            
-            const dateInput = document.getElementById(id === 'modal-coupe' ? 'date-input' : 'exp-date');
-            if(dateInput) dateInput.value = `${year}-${month}-${day}`;
-            
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            
-            const timeInput = document.getElementById(id === 'modal-coupe' ? 'time-input' : 'exp-time');
-            if(timeInput) timeInput.value = `${hours}:${minutes}`;
-        }
+    const m = byId(id);
+    if (!m) return;
+    const opening = m.style.display !== "block";
+    m.style.display = opening ? "block" : "none";
+    document.body.classList.toggle('modal-open', opening);
+    if (opening) {
+        lastFocused = document.activeElement;
+        const form = m.querySelector('form');
+        if (form) formError(form, '');
+        m.scrollTop = 0;
+        m.querySelector('.modal-content')?.focus();
+    } else {
+        lastFocused?.focus?.();
     }
 };
 
-window.toggleSidebar = () => {
-    const sidebar = document.querySelector('.sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (sidebar) sidebar.classList.toggle('show');
-    if (backdrop) backdrop.style.display = (backdrop.style.display === "block") ? "none" : "block";
-};
+// Échap ferme la fenêtre. Un clic à côté aussi, sauf dans l'admin (pour ne pas perdre la saisie)
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const confirmBox = document.querySelector('.confirm');
+    if (confirmBox) { confirmBox.remove(); return; }
+    const open = [...document.querySelectorAll('.modal')].find(m => m.style.display === "block");
+    if (open) window.toggleModal(open.id);
+});
+document.addEventListener('mousedown', (e) => {
+    if (!isAdminPage && e.target.classList?.contains('modal')) window.toggleModal(e.target.id);
+});
 
-function updateLiveDate() {
-    const dateEl = document.getElementById('live-date');
-    if (dateEl) {
-        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-        dateEl.innerText = new Date().toLocaleDateString('fr-FR', options);
-    }
+function setNow(dateId, timeId) {
+    const now = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    byId(dateId).value = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+    byId(timeId).value = `${two(now.getHours())}:${two(now.getMinutes())}`;
 }
 
-window.showSuccessModal = (message) => {
-    const overlay = document.createElement('div');
-    overlay.className = 'success-modal-overlay';
-    overlay.innerHTML = `
-        <div class="success-modal-card">
-            <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
-                <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
-                <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
-            </svg>
-            <h3 style="margin-bottom: 10px; color: var(--text-main); font-weight: 800;">Succès !</h3>
-            <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5;">${message}</p>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-    setTimeout(() => {
-        overlay.style.opacity = '0';
-        overlay.style.transition = 'opacity 0.3s ease';
-        setTimeout(() => overlay.remove(), 300);
-    }, 2500); // Disparaît tout seul après 2.5 secondes
-};
+function updateLiveDate() {
+    setText('live-date', new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+}
+
+function notify(message, type = 'ok') {
+    document.querySelector('.toast')?.remove();
+    const toast = document.createElement('div');
+    toast.className = type === 'error' ? 'toast is-error' : 'toast';
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.innerHTML = `${type === 'error' ? icon('circle-alert') : icon('check')}<span>${esc(message)}</span>`;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), type === 'error' ? 6000 : 3500);
+}
+
+function errorText(err) {
+    if (err.code === 'permission-denied') return "Accès refusé. Reconnectez-vous, puis réessayez.";
+    if (err.code === 'unavailable') return "Pas de connexion internet. Vérifiez le réseau, puis réessayez.";
+    return err.message;
+}
+
+function formError(form, message) {
+    let box = form.querySelector('.form-error');
+    if (!message) { box?.remove(); return; }
+    if (!box) {
+        box = document.createElement('p');
+        box.className = 'form-error';
+        box.setAttribute('role', 'alert');
+        form.querySelector('[type="submit"]').before(box);
+    }
+    box.innerText = message;
+}
+
+// Bloque le bouton pendant l'enregistrement (évite les doublons) et affiche les erreurs dans le formulaire
+function onSubmit(formId, save) {
+    const form = byId(formId);
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('[type="submit"]');
+        if (btn.disabled) return;
+        formError(form, '');
+        btn.disabled = true;
+        const slow = setTimeout(() => formError(form, "La connexion est lente. Gardez cette page ouverte, l'enregistrement est en cours."), 8000);
+        let error = '';
+        try { await save(form); } catch (err) { error = errorText(err); }
+        clearTimeout(slow);
+        formError(form, error);
+        btn.disabled = false;
+    });
+}
 
 window.showConfirmModal = (message, onConfirm, confirmLabel = "Supprimer") => {
     const overlay = document.createElement('div');
-    overlay.className = 'confirm-modal-overlay';
+    overlay.className = 'modal confirm';
+    overlay.style.display = 'block';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Confirmation');
     overlay.innerHTML = `
-        <div class="confirm-modal-card">
-            <h3 style="margin-bottom: 10px; color: var(--text-main); font-weight: 800;">Attention</h3>
-            <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5;">${message}</p>
+        <div class="modal-content">
+            <p>${esc(message)}</p>
             <div class="confirm-actions">
-                <button class="btn-confirm-no" id="btn-cancel">Annuler</button>
-                <button class="btn-confirm-yes" id="btn-confirm">${confirmLabel}</button>
+                <button type="button" class="btn btn-outline" id="btn-cancel">Annuler</button>
+                <button type="button" class="btn ${confirmLabel === "Supprimer" ? 'btn-danger' : 'btn-primary'}" id="btn-confirm">${esc(confirmLabel)}</button>
             </div>
-        </div>
-    `;
+        </div>`;
     document.body.appendChild(overlay);
-
-    const closeOverlay = () => {
-        overlay.style.opacity = '0';
-        overlay.style.transition = 'opacity 0.2s ease';
-        setTimeout(() => overlay.remove(), 200);
-    };
-
-    document.getElementById('btn-cancel').onclick = closeOverlay;
-    document.getElementById('btn-confirm').onclick = () => {
-        closeOverlay();
-        onConfirm();
+    byId('btn-cancel').focus();
+    byId('btn-cancel').onclick = () => overlay.remove();
+    byId('btn-confirm').onclick = async () => {
+        overlay.remove();
+        try { await onConfirm(); } catch (err) { notify(errorText(err), 'error'); }
     };
 };
 
@@ -155,7 +190,7 @@ const parseClientCode = (text) => {
 };
 
 const clientLabel = (c) => c.code ? `${c.code} · ${c.nom}` : c.nom;
-const codeBadge = (code) => code ? `<span class="client-code">${code}</span>` : '—';
+const codeBadge = (code) => code ? `<span class="client-code">${esc(code)}</span>` : '';
 
 // On tient compte des ventes pour ne pas redonner le code d'un client supprimé
 const nextClientNumber = () => {
@@ -207,7 +242,7 @@ const saleCode = (s) => s.clientCode || clientOfSale(s)?.code || '';
 window.assignMissingCodes = () => {
     const missing = clientsData.filter(c => !c.code).reverse();
     if (missing.length === 0 || !salesLoaded) return;
-    window.showConfirmModal(`Attribuer un code à ${missing.length} client(s) qui n'en ont pas encore ?`, async () => {
+    window.showConfirmModal(`Donner un code aux clients qui n'en ont pas encore (${missing.length}) ?`, async () => {
         try {
             let n = nextClientNumber();
             for (let i = 0; i < missing.length; i += 400) {
@@ -215,423 +250,389 @@ window.assignMissingCodes = () => {
                 missing.slice(i, i + 400).forEach(c => batch.update(doc(db, "clients", c.id), { code: formatClientCode(n++) }));
                 await batch.commit();
             }
-            showSuccessModal("Tous les clients ont maintenant un code !");
-        } catch (err) { alert("Erreur : " + err.message); }
+            notify("Tous les clients ont maintenant un code");
+        } catch (err) { notify(errorText(err), 'error'); }
     }, "Attribuer");
 };
 
 // ==========================================
-// 4. BUSINESS INTELLIGENCE (STATS GLOBALES)
+// 4. STATISTIQUES GLOBALES
 // ==========================================
 window.updateGlobalStats = () => {
     const totalCA = salesData.reduce((sum, s) => sum + s.price, 0);
-    const caEl = document.getElementById('grand-total');
-    if (caEl) caEl.innerText = totalCA.toLocaleString() + " F";
-
     const totalExp = expensesData.reduce((sum, e) => sum + e.amount, 0);
-    const expEl = document.getElementById('total-expenses');
-    if (expEl) expEl.innerText = totalExp.toLocaleString() + " F";
-
     const net = totalCA - totalExp;
-    const netEl = document.getElementById('net-profit');
-    if (netEl) {
-        netEl.innerText = net.toLocaleString() + " F";
-        netEl.style.color = net >= 0 ? "#4ade80" : "#ff4d4d"; 
-    }
-
-    const cliCountEl = document.getElementById('stat-clients-count');
-    if (cliCountEl) cliCountEl.innerText = clientsData.length;
-
-    const prodCountEl = document.getElementById('stat-products-count');
-    if (prodCountEl) prodCountEl.innerText = stockData.length;
-
-    const avgEl = document.getElementById('avg-client');
-    if (avgEl) {
-        const avg = salesData.length > 0 ? (totalCA / salesData.length) : 0;
-        avgEl.innerText = Math.round(avg).toLocaleString() + " F";
-    }
+    setText('grand-total', money(totalCA));
+    setText('total-expenses', money(totalExp));
+    setText('net-profit', money(net));
+    byId('net-profit')?.classList.toggle('is-negative', net < 0);
+    setText('stat-clients-count', clientsData.length);
+    setText('stat-products-count', stockData.length);
+    setText('avg-client', money(salesData.length ? Math.round(totalCA / salesData.length) : 0));
 };
 
 // ==========================================
-// 5. GESTION DES PRESTATIONS (ADMIN)
+// 5. ENREGISTREMENT D'UNE COUPE
 // ==========================================
-window.handleDashboardSale = async (e) => {
-    e.preventDefault();
-    const saleId = document.getElementById('edit-sale-id')?.value;
-    const typedClient = document.getElementById('client-name').value.trim();
+async function saveSale(form) {
+    const saleId = byId('edit-sale-id').value;
+    const typedClient = byId('client-name').value.trim();
     const found = typedClient ? resolveClient(typedClient) : { client: null };
-    if (found.error) { alert(found.error); return; }
-    const clientName = found.client ? found.client.nom : (typedClient || "Client Passant");
-    const priceValue = parseInt(document.getElementById('price-input').value);
-    
-    const rawDate = document.getElementById('date-input').value; 
-    const rawTime = document.getElementById('time-input').value; 
-    const [year, month, day] = rawDate.split('-');
-    const formattedDate = `${day}/${month}/${year}`;
-    const finalTimestamp = new Date(`${rawDate}T${rawTime}`);
+    if (found.error) throw new Error(found.error);
 
-    const saleDataObj = {
-        client: clientName,
+    const rawDate = byId('date-input').value;
+    const rawTime = byId('time-input').value;
+    const [year, month, day] = rawDate.split('-');
+    const sale = {
+        client: found.client ? found.client.nom : (typedClient || "Client Passant"),
         clientCode: found.client?.code || null,
-        service: document.getElementById('service-select').value,
-        price: priceValue,
-        payment: document.getElementById('payment-method').value,
+        service: byId('service-select').value,
+        price: parseInt(byId('price-input').value),
+        payment: byId('payment-method').value,
         status: "Payé",
-        date: formattedDate, 
-        time: rawTime,       
-        timestamp: finalTimestamp 
+        date: `${day}/${month}/${year}`,
+        time: rawTime,
+        timestamp: new Date(`${rawDate}T${rawTime}`)
     };
 
-    try {
-        if (saleId) {
-            await updateDoc(doc(db, "sales", saleId), saleDataObj);
-            showSuccessModal("Prestation modifiée avec succès !");
-        } else {
-            await addDoc(collection(db, "sales"), saleDataObj);
-            showSuccessModal("Prestation enregistrée avec succès !");
-        }
-        if(document.getElementById('edit-sale-id')) document.getElementById('edit-sale-id').value = '';
-        if(document.querySelector('#modal-coupe h3')) document.querySelector('#modal-coupe h3').innerText = "Enregistrer une prestation";
-        window.toggleModal('modal-coupe');
-        e.target.reset();
-    } catch (err) { alert("Erreur : " + err.message); }
-};
+    if (saleId) await updateDoc(doc(db, "sales", saleId), sale);
+    else await addDoc(collection(db, "sales"), sale);
+
+    window.toggleModal('modal-coupe');
+    form.reset();
+    byId('edit-sale-id').value = '';
+    notify(saleId ? "Coupe modifiée" : "Coupe enregistrée");
+}
 
 // ==========================================
-// 6. RENDU DES TABLES ADMIN (Dashboard & Caisse)
+// 6. TABLEAUX DE L'ADMIN
 // ==========================================
 const stockBadge = (qty) => qty <= 0 ? '<span class="badge badge-out">Rupture</span>'
     : qty < 5 ? '<span class="badge badge-low">Stock faible</span>'
     : '<span class="badge badge-ok">En stock</span>';
 
+// Pagination : chaque liste garde sa page en cours, même quand la base se met à jour
+const PAGE_SIZE = 10;
+const listPages = {};
+const listRenderers = {
+    'full-sales-table': () => renderTables(),
+    'stock-table': () => renderTables(),
+    'clients-table': () => renderClientsTable(),
+    'expenses-table': () => renderExpensesTable()
+};
+
+// Toujours 7 cases au plus : 1 … 4 5 6 … 12
+function pageNumbers(current, total) {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    if (current <= 4) return [1, 2, 3, 4, 5, null, total];
+    if (current >= total - 3) return [1, null, total - 4, total - 3, total - 2, total - 1, total];
+    return [1, null, current - 1, current, current + 1, null, total];
+}
+
+function renderList(id, items, rowHtml, emptyHtml) {
+    const tbody = byId(id);
+    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const page = listPages[id] = Math.min(Math.max(1, listPages[id] || 1), total);
+    const start = (page - 1) * PAGE_SIZE;
+    tbody.innerHTML = items.slice(start, start + PAGE_SIZE).map(rowHtml).join('') || emptyHtml;
+
+    const table = tbody.closest('table');
+    let nav = table.nextElementSibling;
+    if (!nav) {
+        nav = document.createElement('nav');
+        nav.className = 'pager';
+        nav.tabIndex = -1;
+        nav.setAttribute('aria-label', 'Pages de la liste');
+        table.after(nav);
+    }
+    nav.hidden = total === 1;
+    const arrow = (target, name, label, off) =>
+        `<button type="button" class="icon-btn" data-go="${name}" onclick="goToPage('${id}', ${target}, '${name}')" aria-label="${label}" ${off ? 'disabled' : ''}>${icon(name)}</button>`;
+    nav.innerHTML = `
+        <p>${start + 1} à ${Math.min(start + PAGE_SIZE, items.length)} sur ${items.length}</p>
+        <div class="pager-nav">
+            ${arrow(page - 1, 'chevron-left', 'Page précédente', page === 1)}
+            <span class="pager-short">Page ${page} sur ${total}</span>
+            ${pageNumbers(page, total).map(n => n === null ? '<span class="pager-gap">…</span>'
+                : `<button type="button" class="pager-num" onclick="goToPage('${id}', ${n})" aria-label="Page ${n}" ${n === page ? 'aria-current="page"' : ''}>${n}</button>`).join('')}
+            ${arrow(page + 1, 'chevron-right', 'Page suivante', page === total)}
+        </div>`;
+}
+
+window.goToPage = (id, page, from) => {
+    listPages[id] = page;
+    listRenderers[id]();
+    const panel = byId(id).closest('.panel');
+    const nav = panel.querySelector('.pager');
+    // Le bouton cliqué vient d'être redessiné : on lui rend le focus du clavier
+    const next = nav.querySelector(from ? `[data-go="${from}"]:not(:disabled)` : '[aria-current]');
+    (next || nav).focus({ preventScroll: true });
+    if (panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+};
+
+const rowActions = (editFn, deleteFn, id, label) => `
+    <button type="button" class="icon-btn edit" onclick="${editFn}('${id}')" aria-label="Modifier ${esc(label)}" title="Modifier">${icon('pencil')}</button>
+    <button type="button" class="icon-btn delete" onclick="${deleteFn}('${id}')" aria-label="Supprimer ${esc(label)}" title="Supprimer">${icon('trash-2')}</button>`;
+
+function saleCells(s) {
+    const code = saleCode(s);
+    const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
+    const addBtn = (clientsLoaded && !isKnown && s.client !== "Client Passant")
+        ? `<button type="button" class="icon-btn" onclick="quickAddClientFromSale('${s.id}')" aria-label="Ajouter ${esc(s.client)} au répertoire" title="Ajouter au répertoire">${icon('user-plus')}</button>`
+        : '';
+    return {
+        code: `<td class="${code ? '' : 'is-blank'}">${codeBadge(code)}</td>`,
+        client: `<td class="c-main">${s.client === "Client Passant" ? 'Client de passage' : esc(s.client)}</td>`,
+        service: `<td>${esc(s.service)}</td>`,
+        amount: `<td class="c-amount">${money(s.price)}</td>`,
+        actions: `<td class="c-actions">${addBtn}${rowActions('openEditSale', 'deleteSale', s.id, `la coupe de ${s.client}`)}</td>`
+    };
+}
+
+const shownSales = () => window.filteredSales || salesData;
+
+function saleRow(s) {
+    const c = saleCells(s);
+    return `<tr><td>${esc(s.date)}</td><td>${esc(s.time)}</td>${c.code}${c.client}${c.service}<td>${esc(s.payment)}</td>${c.amount}${c.actions}</tr>`;
+}
+
 function renderTables() {
-    const homeTable = document.getElementById('home-sales-table');
-    if (homeTable) {
+    const homeTable = byId('home-sales-table');
+    if (homeTable && salesLoaded) {
         homeTable.innerHTML = salesData.slice(0, 5).map(s => {
-            const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
-            let actionHtml = (!isKnown && s.client !== "Client Passant") 
-                ? `<button onclick="quickAddClientFromTable('${s.client.replace(/'/g, "\\'")}')" style="background:#c5a059; color:black; border:none; border-radius:4px; padding:6px 12px; cursor:pointer; font-weight:bold; font-size:12px; margin-right: 10px;" title="Ajouter au répertoire">Ajouter</button>`
-                : ``;
-            
-            actionHtml += `<button onclick="openEditSale('${s.id}')" class="icon-btn edit" title="Modifier la prestation">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-            </button>`;
-            actionHtml += `<button onclick="deleteSale('${s.id}')" class="icon-btn" title="Supprimer la prestation">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-            </button>`;
-            
-            return `
-                <tr>
-                    <td>${s.time}</td>
-                    <td>${codeBadge(saleCode(s))}</td>
-                    <td>${s.client}</td>
-                    <td>${s.service}</td>
-                    <td><b>${s.price.toLocaleString()} F</b></td>
-                    <td>${actionHtml}</td>
-                </tr>`;
-        }).join('');
+            const c = saleCells(s);
+            return `<tr><td>${esc(s.date?.slice(0, 5))} à ${esc(s.time)}</td>${c.code}${c.client}${c.service}${c.amount}${c.actions}</tr>`;
+        }).join('') || emptyRow(6, "Aucune coupe enregistrée. Commencez avec « Nouvelle coupe ».");
     }
 
-    const fullTable = document.getElementById('full-sales-table');
-    if (fullTable) {
-        const dataToDisplay = window.filteredSales || salesData;
-        fullTable.innerHTML = dataToDisplay.map(s => {
-            const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
-            const addBtn = (!isKnown && s.client !== "Client Passant") 
-                ? `<button onclick="quickAddClientFromTable('${s.client.replace(/'/g, "\\'")}')" style="color:#c5a059; border:none; background:none; cursor:pointer; font-weight:bold; margin-right:15px;" title="Ajouter au répertoire">Ajouter</button>`
-                : '';
-
-            return `
-                <tr>
-                    <td>${s.date}</td>
-                    <td>${s.time}</td>
-                    <td>${codeBadge(saleCode(s))}</td>
-                    <td>${s.client}</td>
-                    <td>${s.service}</td>
-                    <td><span style="background:#eee; padding:4px 8px; border-radius:6px; font-size:0.8rem;">${s.payment}</span></td>
-                    <td><b>${s.price.toLocaleString()} F</b></td>
-                    <td>
-                        ${addBtn}
-                        <button onclick="openEditSale('${s.id}')" class="icon-btn edit" title="Modifier la prestation">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                        </button>
-                        <button onclick="deleteSale('${s.id}')" class="icon-btn" title="Supprimer la prestation">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                        </button>
-                    </td>
-                </tr>`;
-        }).join('');
+    if (byId('full-sales-table') && salesLoaded) {
+        renderList('full-sales-table', shownSales(), saleRow,
+            emptyRow(8, salesData.length ? "Aucune vente ne correspond à cette recherche." : "Aucune vente enregistrée."));
     }
 
-    const stockTable = document.getElementById('stock-table');
-    if (stockTable) {
-        stockTable.innerHTML = stockData.map(p => `
+    if (byId('stock-table') && stockLoaded) {
+        renderList('stock-table', stockData, p => `
             <tr>
-                <td><img src="${p.image}" style="width:40px; height:40px; border-radius:5px; object-fit:cover;"></td>
-                <td>${p.name}</td>
-                <td>${p.price.toLocaleString()} F</td>
-                <td>${p.quantity}</td>
+                <td class="c-photo"><img src="${esc(p.image)}" alt=""></td>
+                <td class="c-main">${esc(p.name)}</td>
+                <td data-label="Quantité :">${p.quantity}</td>
                 <td>${stockBadge(p.quantity)}</td>
-                <td>
-                    <button onclick="openEditProduct('${p.id}')" class="icon-btn edit" title="Modifier le produit">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                    </button>
-                    <button onclick="deleteProduct('${p.id}')" class="icon-btn" title="Supprimer le produit">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                    </button>
-                </td>
-            </tr>`).join('');
+                <td class="c-amount">${money(p.price)}</td>
+                <td class="c-actions">${rowActions('openEditProduct', 'deleteProduct', p.id, p.name)}</td>
+            </tr>`, emptyRow(6, "Aucun produit. Ajoutez le premier avec « Nouveau produit »."));
     }
 
     renderTopClients();
 }
 
-window.renderTopClients = () => {
-    const tbody = document.getElementById('top-clients-table');
-    if (!tbody) return;
+function renderTopClients() {
+    const tbody = byId('top-clients-table');
+    if (!tbody || !salesLoaded) return;
 
-    const clientTotals = {};
+    const totals = {};
     salesData.forEach(s => {
         const known = clientOfSale(s);
         const name = known ? clientLabel(known) : (s.client || "Client Passant");
-        // On ignore les "Client Passant" car ce ne sont pas des clients fidélisables
-        if (name !== "Client Passant") {
-            clientTotals[name] = (clientTotals[name] || 0) + s.price;
-        }
+        // Les clients de passage ne comptent pas dans le classement
+        if (name !== "Client Passant") totals[name] = (totals[name] || 0) + s.price;
     });
 
-    const top5 = Object.entries(clientTotals)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 5);
+    tbody.innerHTML = Object.entries(totals).sort(([, a], [, b]) => b - a).slice(0, 5).map(([name, total], i) => `
+        <tr><td class="c-rank">${i + 1}</td><td class="c-main">${esc(name)}</td><td class="c-amount">${money(total)}</td></tr>`
+    ).join('') || emptyRow(3, "Le classement apparaîtra après les premières coupes.");
+}
 
-    tbody.innerHTML = top5.map(([name, total], index) => {
-        const rankColor = index === 0 ? '#ffd700' : index === 1 ? '#c0c0c0' : index === 2 ? '#cd7f32' : 'var(--text-main)';
-        return `
-            <tr>
-                <td style="font-weight:bold;"><span style="color:${rankColor}; font-size:1.1rem; margin-right:8px;">#${index+1}</span> ${name}</td>
-                <td style="font-weight:bold; color:#c5a059;">${total.toLocaleString()} F</td>
-            </tr>`;
-    }).join('');
+function applySalesFilter() {
+    const search = byId('search-client').value.trim().toLowerCase();
+    const payment = byId('filter-payment').value;
+    window.filteredSales = salesData.filter(s =>
+        (s.client.toLowerCase().includes(search) || saleCode(s).toLowerCase().includes(search)) &&
+        (payment === 'all' || s.payment === payment)
+    );
+    renderTables();
 }
 
 window.filterSales = () => {
-    const searchName = document.getElementById('search-client').value.toLowerCase();
-    const filterPay = document.getElementById('filter-payment').value;
-
-    window.filteredSales = salesData.filter(s => {
-        const matchName = s.client.toLowerCase().includes(searchName) || saleCode(s).toLowerCase().includes(searchName);
-        const matchPay = (filterPay === 'all') || (s.payment === filterPay);
-        return matchName && matchPay;
-    });
-    renderTables(); 
-};
-
-window.deleteSale = (id) => {
-    window.showConfirmModal("Supprimer cette vente définitivement ?", async () => {
-        await deleteDoc(doc(db, "sales", id));
-    });
+    listPages['full-sales-table'] = 1;
+    applySalesFilter();
 };
 
 window.exportToExcel = () => {
-    const table = document.querySelector("table");
-    const wb = XLSX.utils.table_to_book(table, { sheet: "Ventes" });
-    XLSX.writeFile(wb, `Rapport_Ventes_${new Date().toLocaleDateString()}.xlsx`);
+    if (typeof XLSX === 'undefined') { notify("L'export n'est pas encore prêt. Réessayez dans un instant.", 'error'); return; }
+    // Copie du tableau avec toutes les pages, sans la colonne des boutons
+    const table = (byId('full-sales-table') || byId('home-sales-table')).closest("table").cloneNode(true);
+    if (byId('full-sales-table')) table.querySelector('tbody').innerHTML = shownSales().map(saleRow).join('');
+    table.querySelectorAll('.c-actions').forEach(cell => cell.remove());
+    XLSX.writeFile(XLSX.utils.table_to_book(table, { sheet: "Ventes", raw: true }), `Rapport_Ventes_${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}.xlsx`);
 };
 
-window.deleteProduct = (id) => {
-    window.showConfirmModal("Supprimer ce produit ?", async () => {
-        await deleteDoc(doc(db, "stock", id));
-    });
+window.deleteSale = (id) => window.showConfirmModal("Supprimer cette vente ? Cette action est définitive.", () => deleteDoc(doc(db, "sales", id)));
+window.deleteProduct = (id) => window.showConfirmModal("Supprimer ce produit ? Il disparaîtra aussi de la boutique.", () => deleteDoc(doc(db, "stock", id)));
+
+const isoDate = (date) => (date || '').split('/').reverse().join('-');
+
+window.openNewSale = () => {
+    byId('sale-form').reset();
+    byId('edit-sale-id').value = '';
+    setText('modal-coupe-titre', "Nouvelle coupe");
+    setNow('date-input', 'time-input');
+    window.toggleModal('modal-coupe');
 };
 
 window.openEditSale = (id) => {
     const s = salesData.find(x => x.id === id);
-    if(s) {
-        const idEl = document.getElementById('edit-sale-id');
-        if(idEl) idEl.value = s.id;
-        window.toggleModal('modal-coupe'); // met la date du jour : à ouvrir avant de remettre la vraie date
-        const known = clientOfSale(s);
-        document.getElementById('client-name').value = known ? clientLabel(known) : (s.client === "Client Passant" ? "" : s.client);
-        document.getElementById('service-select').value = s.service;
-        document.getElementById('price-input').value = s.price;
-        document.getElementById('payment-method').value = s.payment;
-        
-        if (s.date && s.date.includes('/')) {
-            const [d, m, y] = s.date.split('/');
-            document.getElementById('date-input').value = `${y}-${m}-${d}`;
-        }
-        document.getElementById('time-input').value = s.time;
-        
-        if(document.querySelector('#modal-coupe h3')) document.querySelector('#modal-coupe h3').innerText = "Modifier la prestation";
-    }
+    if (!s) return;
+    const known = clientOfSale(s);
+    byId('edit-sale-id').value = s.id;
+    byId('client-name').value = known ? clientLabel(known) : (s.client === "Client Passant" ? "" : s.client);
+    byId('service-select').value = s.service;
+    byId('price-input').value = s.price;
+    byId('payment-method').value = s.payment;
+    byId('date-input').value = isoDate(s.date);
+    byId('time-input').value = s.time;
+    setText('modal-coupe-titre', "Modifier la coupe");
+    window.toggleModal('modal-coupe');
+};
+
+window.openNewProduct = () => {
+    byId('product-form').reset();
+    byId('edit-prod-id').value = '';
+    setText('modal-produit-titre', "Nouveau produit");
+    setText('prod-image-hint', '');
+    window.toggleModal('modal-produit');
 };
 
 window.openEditProduct = (id) => {
     const p = stockData.find(x => x.id === id);
-    if(p) {
-        const idEl = document.getElementById('edit-prod-id');
-        if(idEl) idEl.value = p.id;
-        document.getElementById('prod-name').value = p.name;
-        document.getElementById('prod-desc').value = p.description || '';
-        document.getElementById('prod-price').value = p.price;
-        document.getElementById('prod-qty').value = p.quantity;
-        if(document.querySelector('#modal-produit h3')) document.querySelector('#modal-produit h3').innerText = "Modifier le produit";
-        window.toggleModal('modal-produit');
-    }
+    if (!p) return;
+    byId('product-form').reset();
+    byId('edit-prod-id').value = p.id;
+    byId('prod-name').value = p.name;
+    byId('prod-desc').value = p.description || '';
+    byId('prod-price').value = p.price;
+    byId('prod-qty').value = p.quantity;
+    setText('modal-produit-titre', "Modifier le produit");
+    setText('prod-image-hint', "(laissez vide pour garder la photo actuelle)");
+    window.toggleModal('modal-produit');
 };
 
+// Réduit la photo : Firestore refuse les fiches de plus de 1 Mo, or une photo de téléphone en fait plusieurs
+async function readImage(file) {
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); }
+    catch { throw new Error("Cette photo n'a pas pu être lue. Essayez avec une image JPG ou PNG."); }
+    const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+async function saveProduct(form) {
+    const prodId = byId('edit-prod-id').value;
+    const file = byId('prod-image').files[0];
+    if (!file && !prodId) throw new Error("Ajoutez une photo du produit.");
+
+    const product = {
+        name: byId('prod-name').value,
+        description: byId('prod-desc').value,
+        price: parseInt(byId('prod-price').value),
+        quantity: parseInt(byId('prod-qty').value),
+        timestamp: new Date()
+    };
+    if (file) product.image = await readImage(file);
+
+    if (prodId) await updateDoc(doc(db, "stock", prodId), product);
+    else await addDoc(collection(db, "stock"), product);
+
+    window.toggleModal('modal-produit');
+    form.reset();
+    byId('edit-prod-id').value = '';
+    notify(prodId ? "Produit modifié" : "Produit enregistré");
+}
+
+async function saveNewClient(form) {
+    const code = await createClient({
+        nom: byId('new-client-name').value,
+        sexe: byId('new-client-sex').value,
+        numero: byId('new-client-phone').value,
+        quartier: byId('new-client-loc').value
+    });
+    window.toggleModal('modal-add-client');
+    form.reset();
+    window.goToPage('clients-table', 1);
+    notify(`Client enregistré avec le code ${code}`);
+}
+
+async function saveEditedClient() {
+    await updateDoc(doc(db, "clients", byId('edit-client-id').value), {
+        nom: byId('edit-client-name').value,
+        sexe: byId('edit-client-sex').value,
+        numero: byId('edit-client-phone').value || 'À compléter',
+        quartier: byId('edit-client-loc').value || 'À compléter'
+    });
+    window.toggleModal('modal-edit-client');
+    notify("Client modifié");
+}
+
+async function saveExpense(form) {
+    const expId = byId('edit-exp-id').value;
+    const rawDate = byId('exp-date').value;
+    const rawTime = byId('exp-time').value;
+    const [year, month, day] = rawDate.split('-');
+    const expense = {
+        description: byId('exp-desc').value,
+        category: byId('exp-category').value,
+        amount: parseInt(byId('exp-amount').value),
+        date: `${day}/${month}/${year}`,
+        time: rawTime,
+        timestamp: new Date(`${rawDate}T${rawTime}`)
+    };
+
+    if (expId) await updateDoc(doc(db, "expenses", expId), expense);
+    else await addDoc(collection(db, "expenses"), expense);
+
+    window.toggleModal('modal-depense');
+    form.reset();
+    byId('edit-exp-id').value = '';
+    if (!expId) window.goToPage('expenses-table', 1);
+    notify(expId ? "Dépense modifiée" : "Dépense enregistrée");
+}
+
 // ==========================================
-// 7. INITIALISATION & LISTENERS FIREBASE
+// 7. DÉMARRAGE & ÉCOUTE DE LA BASE
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     updateLiveDate();
 
-    // Connexion Admin (login.html)
-    const loginForm = document.getElementById('login-form');
-    if (loginForm) {
-        loginForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const email = document.getElementById('admin-email').value;
-            const password = document.getElementById('admin-password').value;
-            const btn = loginForm.querySelector('button');
-            const originalText = btn.innerText;
-            btn.innerText = "Chargement...";
+    onSubmit('login-form', async () => {
+        try {
+            await signInWithEmailAndPassword(auth, byId('admin-email').value, byId('admin-password').value);
+        } catch (err) {
+            throw new Error(err.code === 'auth/network-request-failed'
+                ? "Pas de connexion internet. Vérifiez le réseau, puis réessayez."
+                : "E-mail ou mot de passe incorrect.");
+        }
+        window.location.href = "Dashboard.html";
+    });
+    onSubmit('sale-form', saveSale);
+    onSubmit('product-form', saveProduct);
+    onSubmit('client-add-form', saveNewClient);
+    onSubmit('client-edit-form', saveEditedClient);
+    onSubmit('expense-form', saveExpense);
+    onSubmit('order-form', finaliserCommande);
+    renderPanier();
 
-            try {
-                await signInWithEmailAndPassword(auth, email, password);
-                window.location.href = "Dashboard.html"; 
-            } catch (error) {
-                alert("Erreur de connexion : Identifiants incorrects.");
-                btn.innerText = originalText;
-            }
-        });
-    }
-
-    const saleForm = document.getElementById('sale-form');
-    if (saleForm) saleForm.addEventListener('submit', window.handleDashboardSale);
-
-    const productForm = document.getElementById('product-form');
-    if (productForm) {
-        productForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const file = document.getElementById('prod-image').files[0];
-            const prodId = document.getElementById('edit-prod-id')?.value;
-
-            const saveProduct = async (imgData) => {
-                const prodData = {
-                    name: document.getElementById('prod-name').value,
-                    description: document.getElementById('prod-desc').value,
-                    price: parseInt(document.getElementById('prod-price').value),
-                    quantity: parseInt(document.getElementById('prod-qty').value),
-                    timestamp: new Date()
-                };
-                if (imgData) prodData.image = imgData;
-
-                try {
-                    if (prodId) {
-                        await updateDoc(doc(db, "stock", prodId), prodData);
-                        showSuccessModal("Produit modifié !");
-                    } else {
-                        if(!imgData) { alert("Veuillez sélectionner une image."); return; }
-                        await addDoc(collection(db, "stock"), prodData);
-                        showSuccessModal("Produit ajouté au catalogue !");
-                    }
-                    
-                    if(document.getElementById('edit-prod-id')) document.getElementById('edit-prod-id').value = '';
-                    if(document.querySelector('#modal-produit h3')) document.querySelector('#modal-produit h3').innerText = "Ajouter au catalogue";
-                    window.toggleModal('modal-produit');
-                    productForm.reset();
-                } catch (err) { alert("Erreur : " + err.message); }
-            };
-
-            if (file) {
-                const reader = new FileReader();
-                reader.onloadend = () => saveProduct(reader.result);
-                reader.readAsDataURL(file);
-            } else {
-                saveProduct(null); // Conserve l'ancienne image si non modifiée
-            }
-        });
-    }
-
-    const clientAddForm = document.getElementById('client-add-form');
-    if (clientAddForm) {
-        clientAddForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            try {
-                const code = await createClient({
-                    nom: document.getElementById('new-client-name').value,
-                    sexe: document.getElementById('new-client-sex').value,
-                    numero: document.getElementById('new-client-phone').value,
-                    quartier: document.getElementById('new-client-loc').value
-                });
-                showSuccessModal(`Client ajouté avec succès ! Son code : <b>${code}</b>`);
-                window.toggleModal('modal-add-client');
-                clientAddForm.reset();
-            } catch (err) { alert("Erreur : " + err.message); }
-        });
-    }
-
-    const clientEditForm = document.getElementById('client-edit-form');
-    if (clientEditForm) {
-        clientEditForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const id = document.getElementById('edit-client-id').value;
-            try {
-                await updateDoc(doc(db, "clients", id), {
-                    nom: document.getElementById('edit-client-name').value,
-                    sexe: document.getElementById('edit-client-sex').value,
-                    numero: document.getElementById('edit-client-phone').value || 'À compléter',
-                    quartier: document.getElementById('edit-client-loc').value || 'À compléter'
-                });
-                showSuccessModal("Informations du client mises à jour !");
-                window.toggleModal('modal-edit-client');
-            } catch (err) { alert("Erreur : " + err.message); }
-        });
-    }
-
-    const expenseForm = document.getElementById('expense-form');
-    if (expenseForm) {
-        expenseForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const rawDate = document.getElementById('exp-date').value;
-            const rawTime = document.getElementById('exp-time').value;
-            const [year, month, day] = rawDate.split('-');
-            const expId = document.getElementById('edit-exp-id')?.value;
-            
-            const expDataObj = {
-                description: document.getElementById('exp-desc').value,
-                category: document.getElementById('exp-category').value,
-                amount: parseInt(document.getElementById('exp-amount').value),
-                date: `${day}/${month}/${year}`,
-                time: rawTime,
-                timestamp: new Date(`${rawDate}T${rawTime}`)
-            };
-
-            try {
-                if (expId) {
-                    await updateDoc(doc(db, "expenses", expId), expDataObj);
-                    showSuccessModal("Dépense modifiée !");
-                } else {
-                    await addDoc(collection(db, "expenses"), expDataObj);
-                    showSuccessModal("Dépense enregistrée !");
-                }
-                if(document.getElementById('edit-exp-id')) document.getElementById('edit-exp-id').value = '';
-                if(document.querySelector('#modal-depense h3')) document.querySelector('#modal-depense h3').innerText = "Enregistrer une dépense";
-                window.toggleModal('modal-depense');
-                expenseForm.reset();
-            } catch (err) { alert("Erreur : " + err.message); }
-        });
-    }
-
-    // --- ECOUTES BASE DE DONNÉES (REALTIME) ---
     onSnapshot(collection(db, "stock"), (snap) => {
         stockData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTables(); 
-        if (typeof renderClientProducts === "function") renderClientProducts(); 
-        
-        const lowEl = document.getElementById('low-stock-count');
-        if (lowEl) lowEl.innerText = stockData.filter(p => p.quantity < 5).length;
+        stockLoaded = true;
+        renderTables();
+        renderClientProducts();
+        setText('low-stock-count', stockData.filter(p => p.quantity < 5).length);
         window.updateGlobalStats();
     });
 });
@@ -645,450 +646,369 @@ function startAdminListeners() {
     onSnapshot(query(collection(db, "sales"), orderBy("timestamp", "desc")), (snap) => {
         salesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         salesLoaded = true;
-        if (window.filteredSales) window.filterSales();
+        if (window.filteredSales) applySalesFilter();
         else renderTables();
         window.updateGlobalStats();
-        
+
         const today = new Date().toLocaleDateString('fr-FR');
         const todaySales = salesData.filter(s => s.date === today);
-        const revEl = document.getElementById('total-revenue');
-        if (revEl) revEl.innerText = todaySales.reduce((sum, s) => sum + s.price, 0).toLocaleString() + " FCFA";
-        const cliEl = document.getElementById('total-clients');
-        if (cliEl) cliEl.innerText = todaySales.length;
-
-        if (typeof updateCharts === "function") updateCharts();
+        setText('total-revenue', money(todaySales.reduce((sum, s) => sum + s.price, 0)));
+        setText('total-clients', todaySales.length);
+        updateCharts();
     });
 
     onSnapshot(query(collection(db, "clients"), orderBy("timestamp", "desc")), (snap) => {
         clientsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         clientsLoaded = true;
         // Relance la recherche en cours pour ne pas afficher d'anciennes infos
-        if (window.filteredClientsData) window.filterClients();
-        else window.renderClientsTable();
-        
-        // Met à jour les tableaux de ventes en direct pour masquer le bouton "+" une fois le client ajouté
-        try { renderTables(); } catch (e) {}
+        if (window.filteredClientsData) applyClientsFilter();
+        else renderClientsTable();
+        // Les ventes affichent le code du client : on les met à jour aussi
+        renderTables();
 
-        const datalist = document.getElementById('clients-datalist');
-        if (datalist) {
-            datalist.innerHTML = clientsData.map(c => `<option value="${clientLabel(c)}">`).join('');
-        }
+        const datalist = byId('clients-datalist');
+        if (datalist) datalist.innerHTML = clientsData.map(c => `<option value="${esc(clientLabel(c))}">`).join('');
         window.updateGlobalStats();
     });
 
     onSnapshot(collection(db, "expenses"), (snap) => {
         expensesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (typeof window.renderExpensesTable === "function") window.renderExpensesTable();
+        renderExpensesTable();
         window.updateGlobalStats();
     });
 }
 
 // ==========================================
-// 8. FONCTIONS CÔTÉ CLIENT (BOUTIQUE / PANIER)
+// 8. BOUTIQUE & PANIER (SITE CLIENT)
 // ==========================================
 function renderClientProducts() {
-    const grid = document.getElementById('product-list-client');
-    if (grid && stockData) {
-        grid.innerHTML = stockData.map(p => `
-            <div class="product-card-luxe" onclick="ouvrirDetailProduit('${p.id}')" style="cursor:pointer;">
-                <div style="height: 180px; overflow: hidden; border-radius: 15px; margin-bottom: 15px;">
-                    <img src="${p.image}" style="width:100%; height:100%; object-fit:cover;" alt="${p.name}">
-                </div>
-                <h4 style="margin: 10px 0 5px 0; font-size: 1rem; color: white;">${p.name}</h4>
-                <div style="color: var(--gold); font-weight: 800; font-size: 1.1rem;">${p.price.toLocaleString()} F</div>
-                <button style="margin-top: 10px; background: transparent; border: 1px solid var(--gold); color: var(--gold); padding: 5px 15px; border-radius: 20px; font-size: 0.8rem; cursor: pointer;">
-                    Voir détails
-                </button>
-            </div>
-        `).join('');
-    }
+    const grid = byId('product-list-client');
+    if (!grid) return;
+    grid.innerHTML = stockData.map(p => `
+        <button type="button" class="product-card" onclick="ouvrirDetailProduit('${p.id}')">
+            <span class="product-photo"><img src="${esc(p.image)}" alt="" loading="lazy"></span>
+            <span class="product-info">
+                <span class="product-name">${esc(p.name)}</span>
+                <span class="product-desc">${esc(p.description)}</span>
+                <span class="product-price">${money(p.price)}</span>
+                <span class="product-more btn btn-primary">Voir le produit</span>
+            </span>
+        </button>`).join('') || `<p class="product-empty">Aucun produit en vente pour le moment.</p>`;
 }
 
 window.ouvrirDetailProduit = (id) => {
-    const produit = stockData.find(p => p.id === id);
-    const detailContent = document.getElementById('detail-content');
-    
-    if (produit && detailContent) {
-        detailContent.innerHTML = `
-            <div style="background: #1a1a1c; color: white; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-                <img src="${produit.image}" style="width:100%; height:300px; object-fit:cover;">
-                <div style="padding:25px;">
-                    <h2 style="margin:0 0 10px 0; color: white; font-weight: 800;">${produit.name}</h2>
-                    <p style="color:#a1a1aa; margin-bottom:20px; line-height:1.6;">${produit.description || 'Produit de qualité supérieure.'}</p>
-                    
-                    <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 15px; display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                        <div>
-                            <span style="display:block; font-size:0.8rem; color:var(--gold); text-transform:uppercase; letter-spacing:1px;">Prix</span>
-                            <span style="font-size:1.5rem; font-weight:800; color:white;">${produit.price.toLocaleString()} F</span>
-                        </div>
-                        <div style="text-align:right;">
-                            <label style="display:block; font-size:0.8rem; color:#71717a; margin-bottom:5px;">Quantité</label>
-                            <input type="number" id="qte-achat" value="1" min="1" max="${produit.quantity}" 
-                                style="width:60px; padding:8px; border-radius:8px; border:1px solid #444; background:#000; color:white; text-align:center;">
-                        </div>
-                    </div>
-                    
-                    <button class="btn-full" onclick="ajouterAuPanier('${produit.id}')" 
-                        style="width:100%; background:var(--gold); color:black; padding:18px; border:none; border-radius:15px; font-weight:800; font-size:1rem; cursor:pointer; transition:0.3s;">
-                        🛒 AJOUTER AU PANIER
-                    </button>
+    const p = stockData.find(x => x.id === id);
+    if (!p) return;
+    byId('detail-content').innerHTML = `
+        <div class="sheet">
+            <img src="${esc(p.image)}" alt="${esc(p.name)}">
+            <div class="sheet-body">
+                <h2>${esc(p.name)}</h2>
+                <p>${esc(p.description)}</p>
+                <div class="sheet-price">${money(p.price)}</div>
+                <div class="stepper">
+                    <button type="button" onclick="changerQuantite(-1)" aria-label="Diminuer la quantité">${icon('minus')}</button>
+                    <input type="number" id="qte-achat" value="1" min="1" max="${Math.max(1, p.quantity)}" inputmode="numeric" aria-label="Quantité" onchange="changerQuantite(0)">
+                    <button type="button" onclick="changerQuantite(1)" aria-label="Augmenter la quantité">${icon('plus')}</button>
                 </div>
+                <button type="button" class="btn btn-primary btn-full" onclick="ajouterAuPanier('${p.id}')">Ajouter au panier</button>
             </div>
-        `;
-        window.toggleModal('modal-produit-detail');
-    }
+        </div>`;
+    window.toggleModal('modal-produit-detail');
+};
+
+window.changerQuantite = (delta) => {
+    const input = byId('qte-achat');
+    const value = (parseInt(input.value) || 1) + delta;
+    input.value = Math.min(Math.max(1, value), parseInt(input.max));
 };
 
 window.ajouterAuPanier = (id) => {
-    const produit = stockData.find(p => p.id === id);
-    const qteInput = document.getElementById('qte-achat');
-    const qte = parseInt(qteInput?.value || 1);
+    const p = stockData.find(x => x.id === id);
+    if (!p) return;
+    window.changerQuantite(0);
+    const qte = parseInt(byId('qte-achat').value);
+    const existing = panier.find(item => item.id === id);
+    if (existing) existing.qte += qte;
+    else panier.push({ ...p, qte });
 
-    if (produit) {
-        const indexExistant = panier.findIndex(item => item.id === id);
-        if (indexExistant > -1) {
-            panier[indexExistant].qte += qte;
-        } else {
-            panier.push({ ...produit, qte });
-        }
-        
-        window.toggleModal('modal-produit-detail');
-        document.getElementById('cart-count').innerText = panier.length;
-        
-        const toast = document.createElement('div');
-        toast.innerHTML = ` ${produit.name} ajouté !`;
-        toast.style = "position:fixed; bottom:100px; right:20px; background:var(--gold); color:black; padding:15px 25px; border-radius:10px; font-weight:800; z-index:3000; animation: slideIn 0.5s forwards;";
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
-
-        renderPanier();
-    }
+    window.toggleModal('modal-produit-detail');
+    renderPanier();
+    notify(`${p.name} ajouté au panier`);
 };
 
 window.retirerDuPanier = (index) => {
-    panier.splice(index, 1); 
-    document.getElementById('cart-count').innerText = panier.length; 
-    renderPanier(); 
+    panier.splice(index, 1);
+    renderPanier();
 };
 
 function renderPanier() {
-    const list = document.getElementById('cart-items-list');
-    const totalEl = document.getElementById('cart-total-price');
+    const list = byId('cart-items-list');
     if (!list) return;
 
-    let total = 0;
-    if (panier.length === 0) {
-        list.innerHTML = `<p style="text-align:center; color:#71717a; padding:20px;">Votre panier est vide</p>`;
-    } else {
-        list.innerHTML = panier.map((item, index) => {
-            total += item.price * item.qte;
-            return `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; background:rgba(255,255,255,0.03); padding:10px; border-radius:12px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <img src="${item.image}" style="width:50px; height:50px; border-radius:8px; object-fit:cover;">
-                        <div>
-                            <strong style="display:block; color:white; font-size:0.9rem;">${item.name}</strong>
-                            <small style="color:var(--gold);">${item.qte} x ${item.price.toLocaleString()} F</small>
-                        </div>
-                    </div>
-                    <button onclick="retirerDuPanier(${index})" style="color:#ff4d4d; border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
-                </div>
-            `;
-        }).join('');
-    }
-    if(totalEl) totalEl.innerText = total.toLocaleString();
+    list.innerHTML = panier.map((item, index) => `
+        <div class="cart-item">
+            <img src="${esc(item.image)}" alt="">
+            <div><strong>${esc(item.name)}</strong><span>${item.qte} × ${money(item.price)}</span></div>
+            <button type="button" class="icon-btn" onclick="retirerDuPanier(${index})" aria-label="Retirer ${esc(item.name)} du panier">${icon('trash-2')}</button>
+        </div>`).join('') || `<p class="cart-empty">Votre panier est vide. Choisissez un produit dans la boutique pour commencer.</p>`;
+
+    byId('order-form').hidden = panier.length === 0;
+    setText('cart-total-price', money(panier.reduce((sum, item) => sum + item.price * item.qte, 0)));
+    const count = byId('cart-count');
+    count.innerText = panier.reduce((sum, item) => sum + item.qte, 0);
+    count.toggleAttribute('data-empty', panier.length === 0);
 }
 
-window.finaliserCommande = () => {
-    if (panier.length === 0) {
-        alert("Votre panier est vide ! Ajoutez des produits avant de commander.");
-        return;
-    }
+function finaliserCommande(form) {
+    const nom = byId('client-nom').value.trim();
+    const tel = byId('client-tel').value.trim();
+    const loc = byId('client-loc').value.trim();
+    if (!nom || !tel || !loc) throw new Error("Indiquez votre nom, votre téléphone et votre quartier.");
 
-    const nom = document.getElementById('client-nom').value.trim();
-    const tel = document.getElementById('client-tel').value.trim();
-    const loc = document.getElementById('client-loc').value.trim();
+    const total = panier.reduce((sum, item) => sum + item.price * item.qte, 0);
+    const message = [
+        `*Nouvelle commande Hairtistic*`,
+        ``,
+        `*Client :* ${nom}`,
+        `*Téléphone :* ${tel}`,
+        `*Quartier :* ${loc}`,
+        ``,
+        `*Commande :*`,
+        ...panier.map(item => `- ${item.qte} x ${item.name} (${money(item.price * item.qte)})`),
+        ``,
+        `*Total à payer : ${money(total)}*`
+    ].join('\n');
 
-    if (!nom || !tel || !loc) {
-        alert("Veuillez remplir tous les champs (Nom, Téléphone et Localisation) pour valider votre commande.");
-        return;
-    }
-
-    let message = `*NOUVELLE COMMANDE HAIRTISTIC* 💈\n\n`;
-    message += `👤 *Client:* ${nom}\n`;
-    message += `📞 *Tél:* ${tel}\n`;
-    message += `📍 *Lieu:* ${loc}\n\n`;
-    message += `*DÉTAILS DE LA COMMANDE:*\n`;
-
-    let total = 0;
-    panier.forEach(item => {
-        const sousTotal = item.price * item.qte;
-        total += sousTotal;
-        message += `▪️ ${item.qte}x ${item.name} (${sousTotal.toLocaleString()} F)\n`;
-    });
-
-    message += `\n💰 *TOTAL À PAYER: ${total.toLocaleString()} F*`;
-
-    const numeroWhatsApp = "22893701943";
-    const lienWhatsApp = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(message)}`;
-    
-    window.open(lienWhatsApp, "_blank");
+    window.open(`https://wa.me/22893701943?text=${encodeURIComponent(message)}`, "_blank");
 
     panier = [];
+    form.reset();
     renderPanier();
-    document.getElementById('cart-count').innerText = 0;
-    if(document.getElementById('client-nom')) document.getElementById('client-nom').value = "";
-    if(document.getElementById('client-tel')) document.getElementById('client-tel').value = "";
-    if(document.getElementById('client-loc')) document.getElementById('client-loc').value = "";
-    window.toggleModal('modal-panier'); 
-};
+    window.toggleModal('modal-panier');
+    notify("Envoyez le message dans WhatsApp pour confirmer la commande");
+}
 
 // ==========================================
-// 9. ACCÈS ADMIN & CHARTS
+// 9. ACCÈS ADMIN & GRAPHIQUES
 // ==========================================
-
-// CORRECTION ICI : Retour en arrière d'un dossier pour trouver admin/login.html
 window.handleSecretClick = () => {
-    window.location.href = "../admin/login.html"; 
+    window.location.href = "admin/login.html";
 };
 
-let revenueChartInstance = null;
-let servicesChartInstance = null;
+const GOLD = '#c5a059';
+let servicesChart = null;
 
-function updateCharts() {
-    const ctxRev = document.getElementById('revenueChart');
-    const ctxServ = document.getElementById('servicesChart');
-    if (!ctxRev || !ctxServ) return;
+// Courbe du revenu jour par jour ; renvoie le total de la période
+function drawRevenue(canvas, dayCount) {
+    const totals = {};
+    salesData.forEach(s => { totals[s.date] = (totals[s.date] || 0) + (s.price || 0); });
 
-    const last7Days = {};
-    for (let i = 6; i >= 0; i--) {
+    const isLong = dayCount > 7;
+    const days = Array.from({ length: dayCount }, (_, i) => {
         const d = new Date();
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toLocaleDateString('fr-FR');
-        last7Days[dateStr] = 0;
-    }
-
-    salesData.forEach(s => {
-        if (last7Days[s.date] !== undefined) {
-            last7Days[s.date] += s.price;
-        }
+        d.setDate(d.getDate() - (dayCount - 1 - i));
+        return {
+            label: d.toLocaleDateString('fr-FR', isLong ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' }),
+            title: d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+            total: totals[d.toLocaleDateString('fr-FR')] || 0
+        };
     });
 
-    const serviceCounts = {};
-    salesData.forEach(s => {
-        const serviceName = s.service || "Autre";
-        serviceCounts[serviceName] = (serviceCounts[serviceName] || 0) + 1;
-    });
-
-    if (revenueChartInstance) revenueChartInstance.destroy();
-    revenueChartInstance = new Chart(ctxRev, {
+    Chart.getChart(canvas)?.destroy();
+    new Chart(canvas, {
         type: 'line',
         data: {
-            labels: Object.keys(last7Days),
+            labels: days.map(d => d.label),
             datasets: [{
-                label: 'Chiffre d\'Affaires (F)',
-                data: Object.values(last7Days),
-                borderColor: '#c5a059', 
-                backgroundColor: 'rgba(197, 160, 89, 0.1)',
-                borderWidth: 3,
-                fill: true,
-                tension: 0.4
+                data: days.map(d => d.total), borderColor: GOLD, borderWidth: 2, fill: true, backgroundColor: 'rgba(197, 160, 89, 0.08)',
+                // « monotone » : la courbe est douce sans jamais passer sous zéro
+                cubicInterpolationMode: 'monotone', borderJoinStyle: 'round',
+                pointRadius: isLong ? 0 : 4, pointHoverRadius: 6, pointBackgroundColor: GOLD, pointBorderColor: '#1e1e22', pointBorderWidth: 2, pointHoverBackgroundColor: GOLD, pointHoverBorderColor: '#1e1e22', clip: 8
             }]
         },
         options: {
-            responsive: true,
-            scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } } }
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+                x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 24 } },
+                y: { beginAtZero: true, suggestedMax: 1000, grid: { color: 'rgba(255, 255, 255, 0.08)', drawTicks: false }, border: { display: false }, ticks: { maxTicksLimit: 5, padding: 8, callback: (v) => v.toLocaleString('fr-FR') } }
+            },
+            plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: (items) => days[items[0].dataIndex].title, label: (c) => money(c.parsed.y) } } }
         }
     });
+    return days.reduce((sum, d) => sum + d.total, 0);
+}
 
-    if (servicesChartInstance) servicesChartInstance.destroy();
-    servicesChartInstance = new Chart(ctxServ, {
-        type: 'doughnut',
+function updateCharts() {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = "Archivo, sans-serif";
+    Chart.defaults.animation = false;
+    Chart.defaults.font.size = 13;
+    Chart.defaults.color = '#a1a1aa';
+
+    const homeChart = byId('home-chart');
+    if (homeChart) setText('month-revenue', money(drawRevenue(homeChart, 30)));
+
+    const ctxRev = byId('revenueChart');
+    const ctxServ = byId('servicesChart');
+    if (!ctxRev || !ctxServ) return;
+    drawRevenue(ctxRev, 7);
+
+    // Une barre par prestation, les moins demandées regroupées dans « Autres »
+    const counts = {};
+    salesData.forEach(s => {
+        const name = (s.service || "Autre").trim();
+        counts[name] = (counts[name] || 0) + 1;
+    });
+    const ranked = Object.entries(counts).sort(([, a], [, b]) => b - a);
+    const services = ranked.length > 8
+        ? [...ranked.slice(0, 7), ["Autres", ranked.slice(7).reduce((sum, [, n]) => sum + n, 0)]]
+        : ranked;
+
+    servicesChart?.destroy();
+    servicesChart = new Chart(ctxServ, {
+        type: 'bar',
         data: {
-            labels: Object.keys(serviceCounts),
-            datasets: [{
-                data: Object.values(serviceCounts),
-                backgroundColor: ['#c5a059', '#2d3436', '#71717a', '#a1a1aa', '#1a1a1c'],
-                borderWidth: 0
-            }]
+            labels: services.map(([name, n]) => `${name} (${n})`),
+            datasets: [{ data: services.map(([, n]) => n), backgroundColor: GOLD, borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18 }]
         },
         options: {
-            responsive: true,
-            plugins: {
-                legend: { position: 'bottom', labels: { color: '#a1a1aa', padding: 20 } }
-            }
+            indexAxis: 'y',
+            maintainAspectRatio: false,
+            scales: {
+                x: { display: false, beginAtZero: true },
+                y: { grid: { display: false }, border: { display: false }, ticks: { color: '#f4f4f5' } }
+            },
+            plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: () => '', label: (c) => `${services[c.dataIndex][0]} : ${c.parsed.x} coupe${c.parsed.x > 1 ? 's' : ''}` } } }
         }
     });
 }
 
 // ==========================================
-// 10. GESTION DU RÉPERTOIRE CLIENTS (Tableau)
+// 10. RÉPERTOIRE CLIENTS
 // ==========================================
-window.renderClientsTable = () => {
-    const tableBody = document.getElementById('clients-table');
-    if (!tableBody) return;
+const isFilled = (value) => value && value !== 'À compléter';
+const MISSING = '<span class="is-missing">À compléter</span>';
 
-    const dataToDisplay = window.filteredClientsData || clientsData;
+function renderClientsTable() {
+    if (!byId('clients-table')) return;
 
     const missingCount = clientsData.filter(c => !c.code).length;
-    const assignBtn = document.getElementById('btn-assign-codes');
+    const assignBtn = byId('btn-assign-codes');
     if (assignBtn) {
         assignBtn.style.display = missingCount ? '' : 'none';
         assignBtn.innerText = `Attribuer les codes (${missingCount})`;
     }
 
-    tableBody.innerHTML = dataToDisplay.map(c => {
-        const isIncomplete = c.numero === 'À compléter' || c.quartier === 'À compléter' || !c.numero || !c.quartier;
-        const warningDot = isIncomplete ? `<span style="display:inline-block; width:10px; height:10px; background:#ff4d4d; border-radius:50%; margin-left:10px; box-shadow: 0 0 5px rgba(255, 77, 77, 0.5);" title="Profil incomplet (Numéro ou Quartier manquant)"></span>` : '';
-
+    renderList('clients-table', window.filteredClientsData || clientsData, c => {
+        const phone = isFilled(c.numero)
+            ? `<td><a href="tel:${esc(String(c.numero).replace(/[^\d+]/g, ''))}">${esc(c.numero)}</a></td>`
+            : `<td data-label="Téléphone :">${MISSING}</td>`;
+        const area = isFilled(c.quartier) ? `<td>${esc(c.quartier)}</td>` : `<td data-label="Quartier :">${MISSING}</td>`;
         return `
             <tr>
-                <td>${codeBadge(c.code)}</td>
-                <td style="font-weight: bold; display: flex; align-items: center;">${c.nom} ${warningDot}</td>
-                <td>${c.sexe}</td>
-                <td>${c.numero}</td>
-                <td>${c.quartier}</td>
-                <td>
-                    <button onclick="openEditClient('${c.id}')" class="icon-btn edit" title="Compléter ou modifier">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                    </button>
-                    <button onclick="deleteClient('${c.id}')" class="icon-btn" title="Supprimer le client">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                    </button>
-                </td>
-            </tr>
-        `;
-    }).join('');
-};
+                <td class="${c.code ? '' : 'is-blank'}">${codeBadge(c.code)}</td>
+                <td class="c-main">${esc(c.nom)}</td>
+                <td>${esc(c.sexe)}</td>
+                ${phone}${area}
+                <td class="c-actions">${rowActions('openEditClient', 'deleteClient', c.id, c.nom)}</td>
+            </tr>`;
+    }, emptyRow(6, clientsData.length ? "Aucun client ne correspond à cette recherche." : "Aucun client. Ajoutez le premier avec « Nouveau client »."));
+}
 
-window.deleteClient = (id) => {
-    window.showConfirmModal("Supprimer ce client du répertoire ?", async () => {
-        await deleteDoc(doc(db, "clients", id));
-    });
-};
+window.deleteClient = (id) => window.showConfirmModal("Supprimer ce client du répertoire ?", () => deleteDoc(doc(db, "clients", id)));
 
 window.openEditClient = (id) => {
     const client = clientsData.find(c => c.id === id);
-    if (client) {
-        document.getElementById('edit-client-id').value = client.id;
-        document.getElementById('edit-client-name').value = client.nom;
-        document.getElementById('edit-client-code').innerText = client.code || '';
-        document.getElementById('edit-client-sex').value = client.sexe || 'Non précisé';
-        document.getElementById('edit-client-phone').value = client.numero === 'À compléter' ? '' : client.numero;
-        document.getElementById('edit-client-loc').value = client.quartier === 'À compléter' ? '' : client.quartier;
-        window.toggleModal('modal-edit-client');
-    }
+    if (!client) return;
+    byId('edit-client-id').value = client.id;
+    byId('edit-client-name').value = client.nom;
+    setText('edit-client-code', client.code || '');
+    byId('edit-client-sex').value = client.sexe || 'Non précisé';
+    byId('edit-client-phone').value = isFilled(client.numero) ? client.numero : '';
+    byId('edit-client-loc').value = isFilled(client.quartier) ? client.quartier : '';
+    window.toggleModal('modal-edit-client');
 };
 
-window.filterClients = () => {
-    const searchVal = document.getElementById('search-client-db').value.toLowerCase();
-    window.filteredClientsData = clientsData.filter(c => 
-        c.nom.toLowerCase().includes(searchVal) || 
-        (c.code || '').toLowerCase().includes(searchVal) ||
-        c.numero.includes(searchVal) ||
-        c.quartier.toLowerCase().includes(searchVal)
+function applyClientsFilter() {
+    const search = byId('search-client-db').value.trim().toLowerCase();
+    window.filteredClientsData = clientsData.filter(c =>
+        [c.nom, c.code, c.numero, c.quartier].some(v => String(v || '').toLowerCase().includes(search))
     );
     renderClientsTable();
+}
+
+window.filterClients = () => {
+    listPages['clients-table'] = 1;
+    applyClientsFilter();
 };
 
 // ==========================================
-// 11. GESTION DES DÉPENSES & AJOUT RAPIDE CLIENT
+// 11. DÉPENSES & AJOUT RAPIDE D'UN CLIENT
 // ==========================================
-window.renderExpensesTable = () => {
-    const tbody = document.getElementById('expenses-table');
-    if (!tbody) return;
+function renderExpensesTable() {
+    if (!byId('expenses-table')) return;
 
-    const sorted = [...expensesData].sort((a, b) => {
-        const tA = a.timestamp?.seconds || 0;
-        const tB = b.timestamp?.seconds || 0;
-        return tB - tA;
-    });
-
-    tbody.innerHTML = sorted.map(e => `
+    const sorted = [...expensesData].sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+    renderList('expenses-table', sorted, e => `
         <tr>
-            <td>${e.date}</td>
-            <td>${e.time}</td>
-            <td>${e.description}</td>
-            <td><span class="badge">${e.category}</span></td>
-            <td style="color:#ff4d4d; font-weight:bold;">${e.amount.toLocaleString()} F</td>
-            <td>
-                    <button onclick="openEditExpense('${e.id}')" class="icon-btn edit" title="Modifier la dépense">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                    </button>
-                    <button onclick="deleteExpense('${e.id}')" class="icon-btn" title="Supprimer la dépense">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                    </button>
-            </td>
-        </tr>
-    `).join('');
-};
+            <td>${esc(e.date)}</td>
+            <td>${esc(e.time)}</td>
+            <td class="c-main">${esc(e.description)}</td>
+            <td><span class="badge">${esc(e.category)}</span></td>
+            <td class="c-amount">${money(e.amount)}</td>
+            <td class="c-actions">${rowActions('openEditExpense', 'deleteExpense', e.id, e.description)}</td>
+        </tr>`, emptyRow(6, "Aucune dépense enregistrée. Commencez avec « Nouvelle dépense »."));
+}
 
-window.deleteExpense = (id) => {
-    window.showConfirmModal("Supprimer cette dépense définitivement ?", async () => {
-        await deleteDoc(doc(db, "expenses", id));
-    });
+window.deleteExpense = (id) => window.showConfirmModal("Supprimer cette dépense ? Cette action est définitive.", () => deleteDoc(doc(db, "expenses", id)));
+
+window.openNewExpense = () => {
+    byId('expense-form').reset();
+    byId('edit-exp-id').value = '';
+    setText('modal-depense-titre', "Nouvelle dépense");
+    setNow('exp-date', 'exp-time');
+    window.toggleModal('modal-depense');
 };
 
 window.openEditExpense = (id) => {
     const e = expensesData.find(x => x.id === id);
-    if(e) {
-        const idEl = document.getElementById('edit-exp-id');
-        if(idEl) idEl.value = e.id;
-        window.toggleModal('modal-depense'); // met la date du jour : à ouvrir avant de remettre la vraie date
-        document.getElementById('exp-desc').value = e.description;
-        document.getElementById('exp-category').value = e.category;
-        document.getElementById('exp-amount').value = e.amount;
-        
-        if (e.date && e.date.includes('/')) {
-            const [d, m, y] = e.date.split('/');
-            document.getElementById('exp-date').value = `${y}-${m}-${d}`;
-        }
-        document.getElementById('exp-time').value = e.time;
-        if(document.querySelector('#modal-depense h3')) document.querySelector('#modal-depense h3').innerText = "Modifier la dépense";
-    }
+    if (!e) return;
+    byId('edit-exp-id').value = e.id;
+    byId('exp-desc').value = e.description;
+    byId('exp-category').value = e.category;
+    byId('exp-amount').value = e.amount;
+    byId('exp-date').value = isoDate(e.date);
+    byId('exp-time').value = e.time;
+    setText('modal-depense-titre', "Modifier la dépense");
+    window.toggleModal('modal-depense');
 };
+
+// Crée une fiche avec seulement le nom, à compléter plus tard
+async function addClientByName(nom) {
+    if (clientsData.some(c => c.nom.toLowerCase() === nom.toLowerCase())) throw new Error("Ce client est déjà dans le répertoire.");
+    return createClient({ nom, sexe: "Non précisé", numero: "À compléter", quartier: "À compléter" });
+}
 
 window.quickAddClient = async () => {
-    const nom = document.getElementById('client-name').value.trim();
-    if (!nom) {
-        alert("Veuillez d'abord saisir un nom dans le champ ci-contre.");
-        return;
-    }
-    if (parseClientCode(nom)) {
-        alert(resolveClient(nom).error || "Ce client est déjà dans le répertoire.");
-        return;
-    }
-    const exists = clientsData.some(c => c.nom.toLowerCase() === nom.toLowerCase());
-    if (exists) {
-        alert("Ce client est déjà dans le répertoire.");
-        return;
-    }
+    const form = byId('sale-form');
+    const nom = byId('client-name').value.trim();
+    formError(form, '');
     try {
-        const code = await createClient({
-            nom: nom,
-            sexe: "Non précisé",
-            numero: "À compléter",
-            quartier: "À compléter"
-        });
-        document.getElementById('client-name').value = `${code} · ${nom}`;
-        showSuccessModal(`Client ajouté au répertoire avec le code <b>${code}</b> ! Vous pourrez compléter ses infos plus tard.`);
-    } catch (err) { alert("Erreur : " + err.message); }
+        if (!nom) throw new Error("Écrivez d'abord le nom du client.");
+        if (parseClientCode(nom)) throw new Error(resolveClient(nom).error || "Ce client est déjà dans le répertoire.");
+        const code = await addClientByName(nom);
+        byId('client-name').value = `${code} · ${nom}`;
+        notify(`${nom} ajouté au répertoire avec le code ${code}`);
+    } catch (err) { formError(form, errorText(err)); }
 };
 
-window.quickAddClientFromTable = async (nom) => {
+window.quickAddClientFromSale = async (saleId) => {
+    const nom = salesData.find(s => s.id === saleId)?.client;
     if (!nom) return;
-    const exists = clientsData.some(c => c.nom.toLowerCase() === nom.toLowerCase());
-    if (exists) {
-        alert("Ce client est déjà dans le répertoire.");
-        return;
-    }
     try {
-        const code = await createClient({
-            nom: nom,
-            sexe: "Non précisé",
-            numero: "À compléter",
-            quartier: "À compléter"
-        });
-        showSuccessModal(`Le client <b>${nom}</b> a été ajouté au répertoire avec le code <b>${code}</b> ! Vous pourrez compléter ses infos plus tard.`);
-    } catch (err) { alert("Erreur : " + err.message); }
+        const code = await addClientByName(nom);
+        notify(`${nom} ajouté au répertoire avec le code ${code}`);
+    } catch (err) { notify(errorText(err), 'error'); }
 };

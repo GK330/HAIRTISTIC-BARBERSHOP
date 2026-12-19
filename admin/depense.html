@@ -2,101 +2,104 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dépenses | Hairtistic Barber</title>
-    <link rel="stylesheet" href="../style.css">    
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Dépenses | Hairtistic Barbershop</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#151517">
+    <link rel="icon" type="image/svg+xml" href="../image/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../admin.css">
 </head>
 <body>
-    <div class="app-container">
-        <aside class="sidebar">
-            <div class="brand"><span class="logo-dot"></span><h1>HAIRTISTIC</h1></div>
-            <nav class="menu">
-                <a href="Dashboard.html" class="menu-item">Tableau de bord</a>
-                <a href="caisse.html" class="menu-item">Ventes & Caisse</a>
-                <a href="depense.html" class="menu-item active">Dépenses</a>
-                <a href="stocks.html" class="menu-item">Stocks Produits</a>
-                <a href="clients.html" class="menu-item">Répertoire Clients</a>
-                <a href="stats.html" class="menu-item">Statistiques & Finances</a>
-            </nav>
-            <div class="sidebar-footer"><p>Lomé, Togo</p></div>
-            <button class="logout-btn" onclick="logoutAdmin()">Se déconnecter</button>
-        </aside>
+    <div class="app">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand"><svg class="logo-mark" viewBox="0 0 3761 2041" aria-hidden="true"><use href="../image/icons.svg#logo-mark"></use></svg><span class="wordmark">Hairtistic</span></div>
+                <nav class="menu" aria-label="Menu principal">
+                <a href="Dashboard.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#house"></use></svg><span>Accueil</span></a>
+                <a href="caisse.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#receipt"></use></svg><span>Caisse</span></a>
+                <a href="depense.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#wallet"></use></svg><span>Dépenses</span></a>
+                <a href="stocks.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#package"></use></svg><span>Stocks</span></a>
+                <a href="clients.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#users"></use></svg><span>Clients</span></a>
+                <a href="stats.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#chart-column"></use></svg><span>Stats</span></a>
+                </nav>
+                <button type="button" class="icon-btn logout-btn" onclick="logoutAdmin()" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#log-out"></use></svg></button>
+            </div>
+        </header>
 
-        <main class="content">
-            <header class="main-header" style="justify-content: space-between;">
-                <button class="menu-burger" onclick="toggleSidebar()">☰</button>
-                <div class="header-text">
-                    <h2>Gestion des Dépenses</h2>
-                    <p>Suivi détaillé de vos charges et frais</p>
+        <main class="content shell">
+            <header class="page-head">
+                <div>
+                    <h1>Dépenses</h1>
                 </div>
-                <div class="header-actions">
-                    <button class="btn btn-primary" onclick="document.getElementById('edit-exp-id').value=''; document.getElementById('expense-form').reset(); document.querySelector('#modal-depense h3').innerText='Enregistrer une dépense'; toggleModal('modal-depense')" style="background: #ff4d4d; color: white; border: none;">+ Nouvelle Dépense</button>
+                <div class="head-actions">
+                    <button type="button" class="btn btn-primary" onclick="openNewExpense()"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#plus"></use></svg>Nouvelle dépense</button>
                 </div>
             </header>
 
-            <section class="table-container">
+            <section class="panel">
                 <table>
                     <thead>
                         <tr>
                             <th>Date</th>
                             <th>Heure</th>
-                            <th>Description</th>
+                            <th class="c-main">Motif</th>
                             <th>Catégorie</th>
-                            <th>Montant</th>
-                            <th>Action</th>
+                            <th class="c-amount">Montant</th>
+                            <th class="c-actions"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody id="expenses-table">
-                    </tbody>
+                    <tbody id="expenses-table"><tr class="empty"><td colspan="6">Chargement…</td></tr></tbody>
                 </table>
             </section>
         </main>
     </div>
 
-    <div id="modal-depense" class="modal">
-        <div class="modal-content">
+    <div id="modal-depense" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-depense-titre">
+        <div class="modal-content" tabindex="-1">
             <div class="modal-header">
-                <h3 style="color: #ff4d4d;">Enregistrer une dépense</h3>
-                <span class="close" onclick="toggleModal('modal-depense')">&times;</span>
+                <h2><span id="modal-depense-titre">Nouvelle dépense</span></h2>
+                <button type="button" class="icon-btn" onclick="toggleModal('modal-depense')" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#x"></use></svg></button>
             </div>
             <form id="expense-form">
                 <input type="hidden" id="edit-exp-id">
-                <div class="form-group">
-                    <label>Description (ex: Achat tondeuse, Loyer...)</label>
-                    <input type="text" id="exp-desc" required placeholder="Motif de la dépense">
+                <div class="field">
+                    <label for="exp-desc">Motif</label>
+                    <input id="exp-desc" type="text" placeholder="Achat tondeuse" required>
                 </div>
-                <div class="form-group">
-                    <label>Catégorie</label>
+                <div class="field">
+                    <label for="exp-category">Catégorie</label>
                     <select id="exp-category" required>
-                        <option value="Matériel">Matériel & Produits</option>
+                        <option value="Matériel">Matériel et produits</option>
                         <option value="Loyer">Loyer</option>
-                        <option value="Factures">Factures (Eau, Électricité...)</option>
+                        <option value="Factures">Factures (eau, électricité…)</option>
                         <option value="Salaires">Salaires</option>
-                        <option value="Marketing">Marketing / Pub</option>
+                        <option value="Marketing">Publicité</option>
                         <option value="Autre">Autre</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Montant (FCFA)</label>
-                    <input type="number" id="exp-amount" required placeholder="10000">
+                <div class="field">
+                    <label for="exp-amount">Montant (FCFA)</label>
+                    <input id="exp-amount" type="number" inputmode="numeric" min="0" placeholder="10000" required>
                 </div>
-                <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
-                        <label>Date</label>
-                        <input type="date" id="exp-date" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="exp-date">Date</label>
+                        <input id="exp-date" type="date" required>
                     </div>
-                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
-                        <label>Heure</label>
-                        <input type="time" id="exp-time" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                    <div class="field">
+                        <label for="exp-time">Heure</label>
+                        <input id="exp-time" type="time" required>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-full" style="background: #ff4d4d; color: white; border: none;">Valider la dépense</button>
+                <button type="submit" class="btn btn-primary btn-full">Enregistrer la dépense</button>
             </form>
         </div>
     </div>
 
-<script type="module" src="../script.js"></script>
-<div id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <script type="module" src="../script.js"></script>
 </body>
 </html>

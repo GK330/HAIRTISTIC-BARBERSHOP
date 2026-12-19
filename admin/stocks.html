@@ -2,88 +2,97 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock & Catalogue | Hairtistic</title>
- <link rel="stylesheet" href="../style.css">    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Stocks | Hairtistic Barbershop</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#151517">
+    <link rel="icon" type="image/svg+xml" href="../image/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../admin.css">
 </head>
 <body>
-    <div class="app-container">
-        <aside class="sidebar">
-            <div class="brand"><span class="logo-dot"></span><h1>HAIRTISTIC</h1></div>
-            <nav class="menu">
-                <a href="Dashboard.html" class="menu-item">Tableau de bord</a>
-                <a href="caisse.html" class="menu-item">Ventes & Caisse</a>
-                <a href="depense.html" class="menu-item">Dépenses</a>
-                <a href="stocks.html" class="menu-item active">Stocks Produits</a>
-                <a href="clients.html" class="menu-item">Répertoire Clients</a>
-                <a href="stats.html" class="menu-item">Statistiques & Finances</a>
-            </nav>
-            <button class="logout-btn" onclick="logoutAdmin()">Se déconnecter</button>
-        </aside>
+    <div class="app">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand"><svg class="logo-mark" viewBox="0 0 3761 2041" aria-hidden="true"><use href="../image/icons.svg#logo-mark"></use></svg><span class="wordmark">Hairtistic</span></div>
+                <nav class="menu" aria-label="Menu principal">
+                <a href="Dashboard.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#house"></use></svg><span>Accueil</span></a>
+                <a href="caisse.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#receipt"></use></svg><span>Caisse</span></a>
+                <a href="depense.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#wallet"></use></svg><span>Dépenses</span></a>
+                <a href="stocks.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#package"></use></svg><span>Stocks</span></a>
+                <a href="clients.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#users"></use></svg><span>Clients</span></a>
+                <a href="stats.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#chart-column"></use></svg><span>Stats</span></a>
+                </nav>
+                <button type="button" class="icon-btn logout-btn" onclick="logoutAdmin()" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#log-out"></use></svg></button>
+            </div>
+        </header>
 
-        <main class="content">
-            <header class="main-header">
-                <button class="menu-burger" onclick="toggleSidebar()">☰</button>
-                <div class="header-text">
-                    <h2>Catalogue Produits</h2>
-                    <p>Gérez vos articles et leurs photos pour les clients</p>
+        <main class="content shell">
+            <header class="page-head">
+                <div>
+                    <h1>Stocks</h1>
                 </div>
-                <button class="btn btn-primary" onclick="document.getElementById('edit-prod-id').value=''; document.getElementById('product-form').reset(); document.querySelector('#modal-produit h3').innerText='Ajouter au catalogue'; toggleModal('modal-produit')">+ Nouveau Produit</button>
+                <div class="head-actions">
+                    <button type="button" class="btn btn-primary" onclick="openNewProduct()"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#plus"></use></svg>Nouveau produit</button>
+                </div>
             </header>
 
-            <section class="table-container">
+            <section class="panel">
                 <table>
                     <thead>
                         <tr>
-                            <th>Photo</th>
-                            <th>Désignation</th>
-                            <th>Prix (FCFA)</th>
-                            <th>Stock</th>
+                            <th class="c-photo">Photo</th>
+                            <th class="c-main">Produit</th>
+                            <th>Quantité</th>
                             <th>Statut</th>
-                            <th>Action</th>
+                            <th class="c-amount">Prix</th>
+                            <th class="c-actions"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody id="stock-table">
-                        </tbody>
+                    <tbody id="stock-table"><tr class="empty"><td colspan="6">Chargement…</td></tr></tbody>
                 </table>
             </section>
         </main>
     </div>
 
-    <div id="modal-produit" class="modal">
-        <div class="modal-content">
+    <div id="modal-produit" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-produit-titre">
+        <div class="modal-content" tabindex="-1">
             <div class="modal-header">
-                <h3>Ajouter au catalogue</h3>
-                <span class="close" onclick="toggleModal('modal-produit')">&times;</span>
+                <h2><span id="modal-produit-titre">Nouveau produit</span></h2>
+                <button type="button" class="icon-btn" onclick="toggleModal('modal-produit')" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#x"></use></svg></button>
             </div>
             <form id="product-form">
                 <input type="hidden" id="edit-prod-id">
-                <div class="form-group">
-                    <label>Photo du produit <span style="font-weight: normal; color: var(--text-muted); font-size: 0.8rem;">(Laissez vide pour conserver l'actuelle)</span></label>
-                    <input type="file" id="prod-image" accept="image/*">
+                <div class="field">
+                    <label for="prod-image">Photo <span class="hint" id="prod-image-hint"></span></label>
+                    <input id="prod-image" type="file" accept="image/*">
                 </div>
-                <div class="form-group">
-                    <label>Nom du produit</label>
-                    <input type="text" id="prod-name" placeholder="ex: Gel coiffant Ultra" required>
+                <div class="field">
+                    <label for="prod-name">Nom</label>
+                    <input id="prod-name" type="text" placeholder="Gel coiffant" required>
                 </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <textarea id="prod-desc" placeholder="Décrivez brièvement le produit..." rows="3"></textarea>
+                <div class="field">
+                    <label for="prod-desc">Description</label>
+                    <textarea id="prod-desc" rows="3"></textarea>
                 </div>
-                <div class="form-group">
-                    <label>Prix de vente</label>
-                    <input type="number" id="prod-price" placeholder="2500" required>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="prod-price">Prix (FCFA)</label>
+                        <input id="prod-price" type="number" inputmode="numeric" min="0" placeholder="2500" required>
+                    </div>
+                    <div class="field">
+                        <label for="prod-qty">Quantité</label>
+                        <input id="prod-qty" type="number" inputmode="numeric" min="0" placeholder="10" required>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Quantité</label>
-                    <input type="number" id="prod-qty" placeholder="10" required>
-                </div>
-                <button type="submit" class="btn btn-full">Enregistrer le produit</button>
+                <button type="submit" class="btn btn-primary btn-full">Enregistrer le produit</button>
             </form>
         </div>
     </div>
 
-<script type="module" src="../script.js"></script>
-<div id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <script type="module" src="../script.js"></script>
 </body>
 </html>

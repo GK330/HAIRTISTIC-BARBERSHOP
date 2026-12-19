@@ -2,91 +2,97 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Caisse | Hairtistic Barber</title>
- <link rel="stylesheet" href="../style.css">    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Caisse | Hairtistic Barbershop</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#151517">
+    <link rel="icon" type="image/svg+xml" href="../image/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../admin.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js" defer></script>
 </head>
 <body>
+    <div class="app">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand"><svg class="logo-mark" viewBox="0 0 3761 2041" aria-hidden="true"><use href="../image/icons.svg#logo-mark"></use></svg><span class="wordmark">Hairtistic</span></div>
+                <nav class="menu" aria-label="Menu principal">
+                <a href="Dashboard.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#house"></use></svg><span>Accueil</span></a>
+                <a href="caisse.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#receipt"></use></svg><span>Caisse</span></a>
+                <a href="depense.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#wallet"></use></svg><span>Dépenses</span></a>
+                <a href="stocks.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#package"></use></svg><span>Stocks</span></a>
+                <a href="clients.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#users"></use></svg><span>Clients</span></a>
+                <a href="stats.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#chart-column"></use></svg><span>Stats</span></a>
+                </nav>
+                <button type="button" class="icon-btn logout-btn" onclick="logoutAdmin()" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#log-out"></use></svg></button>
+            </div>
+        </header>
 
-    <div class="app-container">
-        <aside class="sidebar">
-            <div class="brand"><span class="logo-dot"></span><h1>HAIRTISTIC</h1></div>
-            <nav class="menu">
-                <a href="Dashboard.html" class="menu-item">Tableau de bord</a>
-                <a href="caisse.html" class="menu-item active">Ventes & Caisse</a>
-                <a href="depense.html" class="menu-item">Dépenses</a>
-                <a href="stocks.html" class="menu-item">Stocks Produits</a>
-                <a href="clients.html" class="menu-item">Répertoire Clients</a>
-                <a href="stats.html" class="menu-item">Statistiques & Finances</a>
-            </nav>
-            <button class="logout-btn" onclick="logoutAdmin()">Se déconnecter</button>
-        </aside>
-
-        <main class="content">
-            <header class="main-header">
-                <button class="menu-burger" onclick="toggleSidebar()">☰</button>
-                <div class="header-text">
-                    <h2>Journal de Caisse</h2>
-                    <p>Historique complet des transactions</p>
+        <main class="content shell">
+            <header class="page-head">
+                <div>
+                    <h1>Caisse</h1>
                 </div>
-                <button class="btn btn-primary" onclick="exportToExcel()">💾 Exporter Rapport</button>
+                <div class="head-actions">
+                    <button type="button" class="btn btn-outline" onclick="exportToExcel()"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#download"></use></svg>Exporter vers Excel</button>
+                </div>
             </header>
 
-            <section class="filters-section" style="margin-bottom: 30px; display: flex; gap: 15px;">
-                <input type="text" id="search-client" placeholder="Rechercher un client ou un code..." onkeyup="filterSales()" style="flex: 2;">
-                <select id="filter-payment" onchange="filterSales()" style="flex: 1;">
+            <div class="filters">
+                <div class="search"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#search"></use></svg><input type="search" id="search-client" placeholder="Nom ou code client" aria-label="Rechercher un client" oninput="filterSales()"></div>
+                <select id="filter-payment" onchange="filterSales()" aria-label="Filtrer par paiement">
                     <option value="all">Tous les paiements</option>
                     <option value="Espèces">Espèces</option>
                     <option value="T-Money">T-Money</option>
                     <option value="Moov Money">Moov Money</option>
                 </select>
-            </section>
-
-            <section class="table-container">
+            </div>
+            <section class="panel">
                 <table>
                     <thead>
                         <tr>
                             <th>Date</th>
                             <th>Heure</th>
                             <th>Code</th>
-                            <th>Client</th>
-                            <th>Service</th>
-                            <th>Mode</th>
-                            <th>Montant</th>
-                            <th>Action</th>
+                            <th class="c-main">Client</th>
+                            <th>Prestation</th>
+                            <th>Paiement</th>
+                            <th class="c-amount">Montant</th>
+                            <th class="c-actions"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody id="full-sales-table">
-                        </tbody>
+                    <tbody id="full-sales-table"><tr class="empty"><td colspan="8">Chargement…</td></tr></tbody>
                 </table>
             </section>
         </main>
     </div>
 
-    <div id="modal-coupe" class="modal">
-        <div class="modal-content">
+    <div id="modal-coupe" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-coupe-titre">
+        <div class="modal-content" tabindex="-1">
             <div class="modal-header">
-                <h3>Enregistrer une prestation</h3>
-                <span class="close" onclick="toggleModal('modal-coupe')">&times;</span>
+                <h2><span id="modal-coupe-titre">Nouvelle coupe</span></h2>
+                <button type="button" class="icon-btn" onclick="toggleModal('modal-coupe')" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#x"></use></svg></button>
             </div>
             <form id="sale-form">
                 <input type="hidden" id="edit-sale-id">
-                <div class="form-group">
-                    <label>Client (nom ou code)</label>
-                    <div style="display: flex; gap: 10px;">
-                        <input type="text" id="client-name" list="clients-datalist" placeholder="Ex: HB-0012 ou Jean Dupont" autocomplete="off" style="flex: 1;">
-                        <button type="button" class="btn btn-secondary" onclick="quickAddClient()" style="padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 1.2rem;" title="Ajouter ce client au répertoire">+</button>
+                <div class="field">
+                    <label for="client-name">Client <span class="hint">(nom ou code, vide si client de passage)</span></label>
+                    <div class="input-action">
+                        <input type="text" id="client-name" list="clients-datalist" placeholder="HB-0012 ou Jean Dupont" autocomplete="off">
+                        <button type="button" class="btn btn-outline" onclick="quickAddClient()" aria-label="Ajouter ce nom au répertoire" title="Ajouter ce nom au répertoire"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#user-plus"></use></svg></button>
                     </div>
-                    <datalist id="clients-datalist">
-                        </datalist>
+                    <datalist id="clients-datalist"></datalist>
                 </div>
-                <div class="form-group">
-                    <label>Type de service</label>
+                <div class="field">
+                    <label for="service-select">Prestation</label>
                     <select id="service-select" required>
-                        <option value=" Enfants"> Enfants</option>
+                        <option value=" Enfants">Enfants</option>
                         <option value="Barbe">Barbe</option>
                         <option value="Contours">Contours</option>
-                        <option value="Complet">Pack Complet</option>
+                        <option value="Complet">Pack complet</option>
                         <option value="Burst fade">Burst fade</option>
                         <option value="Regular fade">Regular fade</option>
                         <option value="High taper">High taper</option>
@@ -95,40 +101,35 @@
                         <option value="Unregular cut">Unregular cut</option>
                         <option value="Coupe femme">Coupe femme</option>
                         <option value="Formations">Formations</option>
-
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Prix (FCFA)</label>
-                    <input type="number" id="price-input" required placeholder="5000">
+                <div class="field">
+                    <label for="price-input">Prix (FCFA)</label>
+                    <input id="price-input" type="number" inputmode="numeric" min="0" placeholder="5000" required>
                 </div>
-                <div class="form-group">
-                    <label>Paiement</label>
+                <div class="field">
+                    <label for="payment-method">Paiement</label>
                     <select id="payment-method">
                         <option value="Espèces">Espèces</option>
                         <option value="T-Money">T-Money</option>
                         <option value="Moov Money">Moov Money</option>
                     </select>
                 </div>
-                
-                <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
-                        <label>Date</label>
-                        <input type="date" id="date-input" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="date-input">Date</label>
+                        <input id="date-input" type="date" required>
                     </div>
-                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
-                        <label>Heure</label>
-                        <input type="time" id="time-input" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
+                    <div class="field">
+                        <label for="time-input">Heure</label>
+                        <input id="time-input" type="time" required>
                     </div>
                 </div>
-
-                <button type="submit" class="btn btn-full">Confirmer</button>
+                <button type="submit" class="btn btn-primary btn-full">Enregistrer la coupe</button>
             </form>
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
-<script type="module" src="../script.js"></script>
-<div id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <script type="module" src="../script.js"></script>
 </body>
 </html>

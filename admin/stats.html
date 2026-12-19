@@ -2,99 +2,67 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statistiques & Finances | Hairtistic Barber</title>
-    <link rel="stylesheet" href="../style.css">    
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Statistiques | Hairtistic Barbershop</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#151517">
+    <link rel="icon" type="image/svg+xml" href="../image/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-    <div class="app-container">
-        <aside class="sidebar">
-            <div class="brand"><span class="logo-dot"></span><h1>HAIRTISTIC</h1></div>
-            <nav class="menu">
-                <a href="Dashboard.html" class="menu-item">Tableau de bord</a>
-                <a href="caisse.html" class="menu-item">Ventes & Caisse</a>
-                <a href="depense.html" class="menu-item">Dépenses</a>
-                <a href="stocks.html" class="menu-item">Stocks Produits</a>
-                <a href="clients.html" class="menu-item">Répertoire Clients</a>
-                <a href="stats.html" class="menu-item active">Statistiques & Finances</a>
-            </nav>
-            <div class="sidebar-footer"><p>Lomé, Togo</p></div>
-            <button class="logout-btn" onclick="logoutAdmin()">Se déconnecter</button>
-        </aside>
+    <div class="app">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand"><svg class="logo-mark" viewBox="0 0 3761 2041" aria-hidden="true"><use href="../image/icons.svg#logo-mark"></use></svg><span class="wordmark">Hairtistic</span></div>
+                <nav class="menu" aria-label="Menu principal">
+                <a href="Dashboard.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#house"></use></svg><span>Accueil</span></a>
+                <a href="caisse.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#receipt"></use></svg><span>Caisse</span></a>
+                <a href="depense.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#wallet"></use></svg><span>Dépenses</span></a>
+                <a href="stocks.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#package"></use></svg><span>Stocks</span></a>
+                <a href="clients.html"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#users"></use></svg><span>Clients</span></a>
+                <a href="stats.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#chart-column"></use></svg><span>Stats</span></a>
+                </nav>
+                <button type="button" class="icon-btn logout-btn" onclick="logoutAdmin()" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="../image/icons.svg#log-out"></use></svg></button>
+            </div>
+        </header>
 
-        <main class="content">
-            <header class="main-header" style="justify-content: space-between;">
-                <button class="menu-burger" onclick="toggleSidebar()">☰</button>
-                <div class="header-text">
-                    <h2>Business Intelligence</h2>
-                    <p>Vision globale des finances et de la croissance du salon.</p>
-                </div>
-            </header>
+        <main class="content shell">
+            <header class="page-head"><h1>Statistiques</h1></header>
 
-            <section class="bi-grid">
-                <div class="stat-card-pro">
-                    <div class="stat-icon" style="background: rgba(197, 160, 89, 0.1); color: var(--gold);">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
+            <div class="overview">
+                <section class="mirror-panel" aria-label="Résultat">
+                    <div class="figure-label">Bénéfice net</div>
+                    <div class="figure is-hero" id="net-profit">0 F</div>
+                    <div class="mirror-foot">
+                        <div><div class="figure-label">Chiffre d'affaires</div><div class="figure" id="grand-total">0 F</div></div>
+                        <div><div class="figure-label">Dépenses</div><div class="figure" id="total-expenses">0 F</div></div>
                     </div>
-                    <div class="stat-info">
-                        <label>Chiffre d'Affaires</label>
-                        <div class="value" id="grand-total" style="color: var(--gold);">0 F</div>
-                    </div>
-                </div>
-                <div class="stat-card-pro">
-                    <div class="stat-icon" style="background: rgba(255, 77, 77, 0.1); color: #ff4d4d;">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
-                    </div>
-                    <div class="stat-info">
-                        <label>Dépenses Totales</label>
-                        <div class="value" id="total-expenses" style="color: #ff4d4d;">0 F</div>
-                    </div>
-                </div>
-                <div class="stat-card-pro dark">
-                    <div class="stat-icon" style="background: rgba(74, 222, 128, 0.1); color: #4ade80;">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-                    </div>
-                    <div class="stat-info">
-                        <label>Bénéfice Net</label>
-                        <div class="value" id="net-profit" style="color: #4ade80;">0 F</div>
-                    </div>
-                </div>
-                <div class="stat-card-pro">
-                    <div class="stat-icon" style="background: rgba(0,0,0,0.05); color: var(--text-main);">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                    </div>
-                    <div class="stat-info"><label>Total Clients</label><div class="value" id="stat-clients-count">0</div></div>
-                </div>
-                <div class="stat-card-pro">
-                    <div class="stat-icon" style="background: rgba(0,0,0,0.05); color: var(--text-main);">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                    </div>
-                    <div class="stat-info"><label>Total Produits</label><div class="value" id="stat-products-count">0</div></div>
-                </div>
-                <div class="stat-card-pro">
-                    <div class="stat-icon" style="background: rgba(0,0,0,0.05); color: var(--text-main);">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                    </div>
-                    <div class="stat-info"><label>Panier Moyen</label><div class="value" id="avg-client">0 F</div></div>
-                </div>
-            </section>
+                </section>
+                <section class="panel figure-list" aria-label="Activité">
+                    <div><span class="figure-label">Panier moyen</span><span class="figure" id="avg-client">0</span></div>
+                    <div><span class="figure-label">Clients au répertoire</span><span class="figure" id="stat-clients-count">0</span></div>
+                    <div><span class="figure-label">Produits en boutique</span><span class="figure" id="stat-products-count">0</span></div>
+                </section>
+            </div>
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px; margin-top: 30px;">
-                <div class="table-container" style="padding: 30px;">
-                    <h3>Évolution des Revenus (7 derniers jours)</h3>
-                    <canvas id="revenueChart"></canvas>
-                </div>
-                <div class="table-container" style="padding: 30px;">
-                    <h3>Top Services</h3>
-                    <canvas id="servicesChart"></canvas>
-                </div>
+            <div class="charts">
+                <section class="panel">
+                    <div class="panel-head"><h2>Revenus des 7 derniers jours</h2></div>
+                    <div class="chart-box"><canvas id="revenueChart" role="img" aria-label="Revenus des 7 derniers jours"></canvas></div>
+                </section>
+                <section class="panel">
+                    <div class="panel-head"><h2>Prestations les plus demandées</h2></div>
+                    <div class="chart-box"><canvas id="servicesChart" role="img" aria-label="Nombre de coupes par prestation"></canvas></div>
+                </section>
             </div>
         </main>
     </div>
 
-<script type="module" src="../script.js"></script>
-<div id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <script type="module" src="../script.js"></script>
 </body>
 </html>
