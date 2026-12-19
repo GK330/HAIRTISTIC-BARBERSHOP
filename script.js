@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, updateDoc, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // ==========================================
@@ -25,6 +25,8 @@ let stockData = [];
 let panier = [];
 let clientsData = [];
 let expensesData = []; 
+let clientsLoaded = false;
+let salesLoaded = false;
 
 // ==========================================
 // 2. SÉCURITÉ & AUTHENTIFICATION
@@ -114,7 +116,7 @@ window.showSuccessModal = (message) => {
     }, 2500); // Disparaît tout seul après 2.5 secondes
 };
 
-window.showConfirmModal = (message, onConfirm) => {
+window.showConfirmModal = (message, onConfirm, confirmLabel = "Supprimer") => {
     const overlay = document.createElement('div');
     overlay.className = 'confirm-modal-overlay';
     overlay.innerHTML = `
@@ -123,7 +125,7 @@ window.showConfirmModal = (message, onConfirm) => {
             <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5;">${message}</p>
             <div class="confirm-actions">
                 <button class="btn-confirm-no" id="btn-cancel">Annuler</button>
-                <button class="btn-confirm-yes" id="btn-confirm">Supprimer</button>
+                <button class="btn-confirm-yes" id="btn-confirm">${confirmLabel}</button>
             </div>
         </div>
     `;
@@ -140,6 +142,84 @@ window.showConfirmModal = (message, onConfirm) => {
         closeOverlay();
         onConfirm();
     };
+};
+
+// ==========================================
+// 3 BIS. CODES CLIENTS (HB-0001, HB-0002, ...)
+// ==========================================
+const CLIENT_CODE_PREFIX = "HB-";
+const formatClientCode = (n) => CLIENT_CODE_PREFIX + String(n).padStart(4, '0');
+
+// Accepte "HB-0012", "hb12" ou "HB-0012 · Kossi" et renvoie 12 (0 si ce n'est pas un code)
+const parseClientCode = (text) => {
+    const m = /^\s*HB-?\s*(\d+)(?=\s|$)/i.exec(text || '');
+    return m ? parseInt(m[1], 10) : 0;
+};
+
+const clientLabel = (c) => c.code ? `${c.code} · ${c.nom}` : c.nom;
+const codeBadge = (code) => code ? `<span class="client-code">${code}</span>` : '—';
+
+// On tient compte des ventes pour ne pas redonner le code d'un client supprimé
+const nextClientNumber = () => {
+    let max = 0;
+    clientsData.forEach(c => { max = Math.max(max, parseClientCode(c.code)); });
+    salesData.forEach(s => { max = Math.max(max, parseClientCode(s.clientCode)); });
+    return max + 1;
+};
+
+// Le code sert d'identifiant du document : deux appareils ne peuvent pas créer le même
+async function createClient(data) {
+    if (!clientsLoaded || !salesLoaded) throw new Error("Le répertoire est encore en cours de chargement, réessayez dans un instant.");
+    for (let n = nextClientNumber(); ; n++) {
+        const code = formatClientCode(n);
+        const ref = doc(db, "clients", code);
+        const created = await runTransaction(db, async (tx) => {
+            if ((await tx.get(ref)).exists()) return false;
+            tx.set(ref, { ...data, code, timestamp: new Date() });
+            return true;
+        });
+        if (created) return code;
+    }
+}
+
+// Retrouve le client à partir de ce qui est tapé (code ou nom)
+function resolveClient(text) {
+    const value = (text || '').trim();
+    const num = parseClientCode(value);
+    if (num) {
+        const client = clientsData.find(c => parseClientCode(c.code) === num);
+        return client ? { client } : { error: `Aucun client avec le code ${formatClientCode(num)}.` };
+    }
+    const matches = clientsData.filter(c => c.nom.trim().toLowerCase() === value.toLowerCase());
+    if (matches.length > 1) {
+        return { error: `Plusieurs clients s'appellent "${value}". Choisissez le bon avec son code : ${matches.map(c => c.code || 'sans code').join(', ')}.` };
+    }
+    return { client: matches[0] || null };
+}
+
+// Client d'une vente : par son code, sinon par son nom s'il n'y a pas d'homonyme
+function clientOfSale(s) {
+    if (s.clientCode) return clientsData.find(c => c.code === s.clientCode) || null;
+    const matches = clientsData.filter(c => c.nom.trim().toLowerCase() === s.client.trim().toLowerCase());
+    return matches.length === 1 ? matches[0] : null;
+}
+const saleCode = (s) => s.clientCode || clientOfSale(s)?.code || '';
+
+// Donne un code aux clients enregistrés avant cette fonctionnalité, du plus ancien au plus récent
+window.assignMissingCodes = () => {
+    const missing = clientsData.filter(c => !c.code).reverse();
+    if (missing.length === 0 || !salesLoaded) return;
+    window.showConfirmModal(`Attribuer un code à ${missing.length} client(s) qui n'en ont pas encore ?`, async () => {
+        try {
+            let n = nextClientNumber();
+            for (let i = 0; i < missing.length; i += 400) {
+                const batch = writeBatch(db);
+                missing.slice(i, i + 400).forEach(c => batch.update(doc(db, "clients", c.id), { code: formatClientCode(n++) }));
+                await batch.commit();
+            }
+            showSuccessModal("Tous les clients ont maintenant un code !");
+        } catch (err) { alert("Erreur : " + err.message); }
+    }, "Attribuer");
 };
 
 // ==========================================
@@ -180,7 +260,10 @@ window.updateGlobalStats = () => {
 window.handleDashboardSale = async (e) => {
     e.preventDefault();
     const saleId = document.getElementById('edit-sale-id')?.value;
-    const clientName = document.getElementById('client-name').value || "Client Passant";
+    const typedClient = document.getElementById('client-name').value.trim();
+    const found = typedClient ? resolveClient(typedClient) : { client: null };
+    if (found.error) { alert(found.error); return; }
+    const clientName = found.client ? found.client.nom : (typedClient || "Client Passant");
     const priceValue = parseInt(document.getElementById('price-input').value);
     
     const rawDate = document.getElementById('date-input').value; 
@@ -191,6 +274,7 @@ window.handleDashboardSale = async (e) => {
 
     const saleDataObj = {
         client: clientName,
+        clientCode: found.client?.code || null,
         service: document.getElementById('service-select').value,
         price: priceValue,
         payment: document.getElementById('payment-method').value,
@@ -222,7 +306,7 @@ function renderTables() {
     const homeTable = document.getElementById('home-sales-table');
     if (homeTable) {
         homeTable.innerHTML = salesData.slice(0, 5).map(s => {
-            const isKnown = clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
+            const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
             let actionHtml = (!isKnown && s.client !== "Client Passant") 
                 ? `<button onclick="quickAddClientFromTable('${s.client.replace(/'/g, "\\'")}')" style="background:#c5a059; color:black; border:none; border-radius:4px; padding:6px 12px; cursor:pointer; font-weight:bold; font-size:12px; margin-right: 10px;" title="Ajouter au répertoire">Ajouter</button>`
                 : ``;
@@ -237,6 +321,7 @@ function renderTables() {
             return `
                 <tr>
                     <td>${s.time}</td>
+                    <td>${codeBadge(saleCode(s))}</td>
                     <td>${s.client}</td>
                     <td>${s.service}</td>
                     <td><b>${s.price.toLocaleString()} F</b></td>
@@ -249,7 +334,7 @@ function renderTables() {
     if (fullTable) {
         const dataToDisplay = window.filteredSales || salesData;
         fullTable.innerHTML = dataToDisplay.map(s => {
-            const isKnown = clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
+            const isKnown = s.clientCode || clientsData.some(c => c.nom.toLowerCase() === s.client.toLowerCase());
             const addBtn = (!isKnown && s.client !== "Client Passant") 
                 ? `<button onclick="quickAddClientFromTable('${s.client.replace(/'/g, "\\'")}')" style="color:#c5a059; border:none; background:none; cursor:pointer; font-weight:bold; margin-right:15px;" title="Ajouter au répertoire">Ajouter</button>`
                 : '';
@@ -258,6 +343,7 @@ function renderTables() {
                 <tr>
                     <td>${s.date}</td>
                     <td>${s.time}</td>
+                    <td>${codeBadge(saleCode(s))}</td>
                     <td>${s.client}</td>
                     <td>${s.service}</td>
                     <td><span style="background:#eee; padding:4px 8px; border-radius:6px; font-size:0.8rem;">${s.payment}</span></td>
@@ -303,7 +389,8 @@ window.renderTopClients = () => {
 
     const clientTotals = {};
     salesData.forEach(s => {
-        const name = s.client || "Client Passant";
+        const known = clientOfSale(s);
+        const name = known ? clientLabel(known) : (s.client || "Client Passant");
         // On ignore les "Client Passant" car ce ne sont pas des clients fidélisables
         if (name !== "Client Passant") {
             clientTotals[name] = (clientTotals[name] || 0) + s.price;
@@ -329,7 +416,7 @@ window.filterSales = () => {
     const filterPay = document.getElementById('filter-payment').value;
 
     window.filteredSales = salesData.filter(s => {
-        const matchName = s.client.toLowerCase().includes(searchName);
+        const matchName = s.client.toLowerCase().includes(searchName) || saleCode(s).toLowerCase().includes(searchName);
         const matchPay = (filterPay === 'all') || (s.payment === filterPay);
         return matchName && matchPay;
     });
@@ -359,7 +446,8 @@ window.openEditSale = (id) => {
     if(s) {
         const idEl = document.getElementById('edit-sale-id');
         if(idEl) idEl.value = s.id;
-        document.getElementById('client-name').value = s.client === "Client Passant" ? "" : s.client;
+        const known = clientOfSale(s);
+        document.getElementById('client-name').value = known ? clientLabel(known) : (s.client === "Client Passant" ? "" : s.client);
         document.getElementById('service-select').value = s.service;
         document.getElementById('price-input').value = s.price;
         document.getElementById('payment-method').value = s.payment;
@@ -468,14 +556,13 @@ document.addEventListener('DOMContentLoaded', () => {
         clientAddForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
-                await addDoc(collection(db, "clients"), {
+                const code = await createClient({
                     nom: document.getElementById('new-client-name').value,
                     sexe: document.getElementById('new-client-sex').value,
                     numero: document.getElementById('new-client-phone').value,
-                    quartier: document.getElementById('new-client-loc').value,
-                    timestamp: new Date()
+                    quartier: document.getElementById('new-client-loc').value
                 });
-                showSuccessModal("Client ajouté avec succès !");
+                showSuccessModal(`Client ajouté avec succès ! Son code : <b>${code}</b>`);
                 window.toggleModal('modal-add-client');
                 clientAddForm.reset();
             } catch (err) { alert("Erreur : " + err.message); }
@@ -537,6 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- ECOUTES BASE DE DONNÉES (REALTIME) ---
     onSnapshot(query(collection(db, "sales"), orderBy("timestamp", "desc")), (snap) => {
         salesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        salesLoaded = true;
         renderTables();
         window.updateGlobalStats();
         
@@ -562,14 +650,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     onSnapshot(query(collection(db, "clients"), orderBy("timestamp", "desc")), (snap) => {
         clientsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (typeof window.renderClientsTable === "function") window.renderClientsTable();
+        clientsLoaded = true;
+        // Relance la recherche en cours pour ne pas afficher d'anciennes infos
+        if (window.filteredClientsData) window.filterClients();
+        else window.renderClientsTable();
         
         // Met à jour les tableaux de ventes en direct pour masquer le bouton "+" une fois le client ajouté
         try { renderTables(); } catch (e) {}
 
         const datalist = document.getElementById('clients-datalist');
         if (datalist) {
-            datalist.innerHTML = clientsData.map(c => `<option value="${c.nom}">`).join('');
+            datalist.innerHTML = clientsData.map(c => `<option value="${clientLabel(c)}">`).join('');
         }
         window.updateGlobalStats();
     });
@@ -828,12 +919,20 @@ window.renderClientsTable = () => {
 
     const dataToDisplay = window.filteredClientsData || clientsData;
 
+    const missingCount = clientsData.filter(c => !c.code).length;
+    const assignBtn = document.getElementById('btn-assign-codes');
+    if (assignBtn) {
+        assignBtn.style.display = missingCount ? '' : 'none';
+        assignBtn.innerText = `Attribuer les codes (${missingCount})`;
+    }
+
     tableBody.innerHTML = dataToDisplay.map(c => {
         const isIncomplete = c.numero === 'À compléter' || c.quartier === 'À compléter' || !c.numero || !c.quartier;
         const warningDot = isIncomplete ? `<span style="display:inline-block; width:10px; height:10px; background:#ff4d4d; border-radius:50%; margin-left:10px; box-shadow: 0 0 5px rgba(255, 77, 77, 0.5);" title="Profil incomplet (Numéro ou Quartier manquant)"></span>` : '';
 
         return `
             <tr>
+                <td>${codeBadge(c.code)}</td>
                 <td style="font-weight: bold; display: flex; align-items: center;">${c.nom} ${warningDot}</td>
                 <td>${c.sexe}</td>
                 <td>${c.numero}</td>
@@ -862,6 +961,7 @@ window.openEditClient = (id) => {
     if (client) {
         document.getElementById('edit-client-id').value = client.id;
         document.getElementById('edit-client-name').value = client.nom;
+        document.getElementById('edit-client-code').innerText = client.code || '';
         document.getElementById('edit-client-sex').value = client.sexe || 'Non précisé';
         document.getElementById('edit-client-phone').value = client.numero === 'À compléter' ? '' : client.numero;
         document.getElementById('edit-client-loc').value = client.quartier === 'À compléter' ? '' : client.quartier;
@@ -873,6 +973,7 @@ window.filterClients = () => {
     const searchVal = document.getElementById('search-client-db').value.toLowerCase();
     window.filteredClientsData = clientsData.filter(c => 
         c.nom.toLowerCase().includes(searchVal) || 
+        (c.code || '').toLowerCase().includes(searchVal) ||
         c.numero.includes(searchVal) ||
         c.quartier.toLowerCase().includes(searchVal)
     );
@@ -942,20 +1043,24 @@ window.quickAddClient = async () => {
         alert("Veuillez d'abord saisir un nom dans le champ ci-contre.");
         return;
     }
+    if (parseClientCode(nom)) {
+        alert(resolveClient(nom).error || "Ce client est déjà dans le répertoire.");
+        return;
+    }
     const exists = clientsData.some(c => c.nom.toLowerCase() === nom.toLowerCase());
     if (exists) {
         alert("Ce client est déjà dans le répertoire.");
         return;
     }
     try {
-        await addDoc(collection(db, "clients"), {
+        const code = await createClient({
             nom: nom,
             sexe: "Non précisé",
             numero: "À compléter",
-            quartier: "À compléter",
-            timestamp: new Date()
+            quartier: "À compléter"
         });
-        showSuccessModal("Client ajouté au répertoire avec succès ! Vous pourrez compléter ses infos plus tard.");
+        document.getElementById('client-name').value = `${code} · ${nom}`;
+        showSuccessModal(`Client ajouté au répertoire avec le code <b>${code}</b> ! Vous pourrez compléter ses infos plus tard.`);
     } catch (err) { alert("Erreur : " + err.message); }
 };
 
@@ -967,13 +1072,12 @@ window.quickAddClientFromTable = async (nom) => {
         return;
     }
     try {
-        await addDoc(collection(db, "clients"), {
+        const code = await createClient({
             nom: nom,
             sexe: "Non précisé",
             numero: "À compléter",
-            quartier: "À compléter",
-            timestamp: new Date()
+            quartier: "À compléter"
         });
-        showSuccessModal(`Le client <b>${nom}</b> a été ajouté au répertoire ! Vous pourrez compléter ses infos plus tard.`);
+        showSuccessModal(`Le client <b>${nom}</b> a été ajouté au répertoire avec le code <b>${code}</b> ! Vous pourrez compléter ses infos plus tard.`);
     } catch (err) { alert("Erreur : " + err.message); }
 };

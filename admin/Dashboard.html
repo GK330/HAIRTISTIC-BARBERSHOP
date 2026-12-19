@@ -72,6 +72,7 @@
                             <thead>
                                 <tr>
                                     <th>Heure</th>
+                                    <th>Code</th>
                                     <th>Client</th>
                                     <th>Prestation</th>
                                     <th>Montant</th>
@@ -114,9 +115,9 @@
             <form id="sale-form">
                 <input type="hidden" id="edit-sale-id">
                 <div class="form-group">
-                    <label>Nom du client</label>
+                    <label>Client (nom ou code)</label>
                     <div style="display: flex; gap: 10px;">
-                        <input type="text" id="client-name" list="clients-datalist" placeholder="Rechercher ou taper un nom..." autocomplete="off" style="flex: 1;">
+                        <input type="text" id="client-name" list="clients-datalist" placeholder="Ex: HB-0012 ou Jean Dupont" autocomplete="off" style="flex: 1;">
                         <button type="button" class="btn btn-secondary" onclick="quickAddClient()" style="padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 1.2rem;" title="Ajouter ce client au répertoire">+</button>
                     </div>
                     <datalist id="clients-datalist">

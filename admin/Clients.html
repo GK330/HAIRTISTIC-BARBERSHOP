@@ -36,6 +36,7 @@
                     <p>Gère tes clients et fidélise-les.</p>
                 </div>
                 <div class="header-actions">
+                    <button class="btn btn-secondary" id="btn-assign-codes" onclick="assignMissingCodes()" style="display: none;"></button>
                     <button class="btn btn-primary" onclick="toggleModal('modal-add-client')">+ Nouveau Client</button>
                 </div>
             </header>
@@ -43,12 +44,13 @@
             <section class="data-section">
                 <div class="section-header">
                     <h3>Liste des Clients</h3>
-                    <input type="text" id="search-client-db" placeholder="Rechercher un nom..." onkeyup="filterClients()" style="padding: 8px 15px; border-radius: 8px; border: 1px solid #ddd;">
+                    <input type="text" id="search-client-db" placeholder="Rechercher un nom ou un code..." onkeyup="filterClients()" style="padding: 8px 15px; border-radius: 8px; border: 1px solid #ddd;">
                 </div>
                 <div class="table-container">
                     <table>
                         <thead>
                             <tr>
+                                <th>Code</th>
                                 <th>Nom Complet</th>
                                 <th>Sexe</th>
                                 <th>Numéro de Tél</th>
@@ -98,7 +100,7 @@
     <div id="modal-edit-client" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>Compléter les infos</h3>
+                <h3>Compléter les infos <span class="client-code" id="edit-client-code"></span></h3>
                 <span class="close" onclick="toggleModal('modal-edit-client')">&times;</span>
             </div>
             <form id="client-edit-form">
